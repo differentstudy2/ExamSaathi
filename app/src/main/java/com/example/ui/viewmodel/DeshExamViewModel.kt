@@ -1028,13 +1028,17 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
                 true
             }
             AppScreen.LEARN_TOPIC -> {
+                val prev = _previousScreen.value
                 _previousScreen.value = curr
-                _currentScreen.value = if (_previousScreen.value == AppScreen.CHAPTER_DETAIL) AppScreen.CHAPTER_DETAIL else AppScreen.JOURNEY
+                _currentScreen.value = if (prev == AppScreen.CHAPTER_DETAIL) AppScreen.CHAPTER_DETAIL else AppScreen.JOURNEY
                 true
             }
             AppScreen.VIDEO_LESSON -> {
+                _activeVideoLesson.value = null
+                _activeVideoTopic.value = null
                 _previousScreen.value = curr
-                _currentScreen.value = AppScreen.LEARN_TOPIC
+                _currentScreen.value = AppScreen.HOME
+                saveCurrentScreenState(AppScreen.HOME)
                 true
             }
             AppScreen.TOPIC_QUIZ_SETS -> {
@@ -1381,15 +1385,23 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
         navigateTo(AppScreen.FLASHCARDS)
     }
 
+    private var videoOpenedFromHub: Boolean = false
+
     fun openVideoLesson(lesson: VideoLesson, topic: TopicItem? = null) {
+        videoOpenedFromHub = (_currentScreen.value == AppScreen.VIDEO_LESSON)
         _activeVideoLesson.value = lesson
         _activeVideoTopic.value = topic
         navigateTo(AppScreen.VIDEO_LESSON)
     }
 
     fun closeVideoLesson() {
+        val wasFromHub = videoOpenedFromHub
+        videoOpenedFromHub = false
         _activeVideoLesson.value = null
         _activeVideoTopic.value = null
+        if (!wasFromHub && _currentScreen.value == AppScreen.VIDEO_LESSON && _screenBackStack.isNotEmpty()) {
+            goBack()
+        }
     }
 
     fun openVideoLessonForEntity(lesson: VideoLesson, entity: TopicEntity? = null) {

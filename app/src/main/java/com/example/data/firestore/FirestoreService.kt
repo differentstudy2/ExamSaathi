@@ -52,23 +52,22 @@ class FirestoreService(
                 } catch (_: Throwable) {}
             }
             val db = if (dbContext != null) {
-                val dbIdRes = dbContext.resources.getIdentifier("firestore_database_id", "string", dbContext.packageName)
-                val dbId = if (dbIdRes != 0) {
-                    val value = dbContext.getString(dbIdRes).trim()
-                    value.ifBlank { "" }
-                } else {
-                    ""
+                val dbId = try {
+                    dbContext.getString(com.example.R.string.firestore_database_id).trim()
+                } catch (_: Throwable) {
+                    val dbIdRes = dbContext.resources.getIdentifier("firestore_database_id", "string", dbContext.packageName)
+                    if (dbIdRes != 0) dbContext.getString(dbIdRes).trim() else ""
                 }
                 if (dbId.isNotBlank()) {
                     Log.i(TAG, "Using Firestore custom database ID: $dbId")
                     FirebaseFirestore.getInstance(dbId)
                 } else {
-                    Log.d(TAG, "Firestore database id missing or blank, using default instance.")
-                    FirebaseFirestore.getInstance()
+                    Log.w(TAG, "Firestore database id missing or blank; skipping Firestore initialization.")
+                    return@lazy null
                 }
             } else {
-                Log.w(TAG, "No context or FirebaseApp found, using default instance.")
-                FirebaseFirestore.getInstance()
+                Log.w(TAG, "No context or FirebaseApp found; skipping Firestore initialization.")
+                return@lazy null
             }
             try {
                 val isTest = try {
@@ -110,8 +109,7 @@ class FirestoreService(
  */
 val isFirebaseConfigured: Boolean = firestoreOverride != null || try {
     val ctx = context ?: com.google.firebase.FirebaseApp.getInstance().applicationContext
-    firebaseResourceConfigured(ctx, "firestore_database_id") ||
-        firebaseResourceConfigured(ctx, "google_app_id")
+    firebaseResourceConfigured(ctx, "firestore_database_id")
 } catch (_: Throwable) {
     false
 }
@@ -1525,6 +1523,23 @@ private fun logFirebaseSkippedOnce() {
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Error updating leaderboard entry: ${e.localizedMessage}", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun seedLeaderboardEntry(userId: String, data: Map<String, Any>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!isAvailable) {
+            logFirebaseSkippedOnce()
+            return@withContext Result.success(Unit)
+        }
+        try {
+            firestore.collection(COLLECTION_LEADERBOARD)
+                .document(userId)
+                .set(data, SetOptions.merge())
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error seeding leaderboard entry: ${e.localizedMessage}", e)
             Result.failure(e)
         }
     }

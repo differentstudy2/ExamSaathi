@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "326191353502",
+    "project_id": "gen-lang-client-0758686240",
+    "storage_bucket": "gen-lang-client-0758686240.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:326191353502:android:c340ecbf935b88517cf58f",
+        "android_client_info": {
+          "package_name": "com.examsaathi.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "326191353502-snf1v92ul5vfcmu3cp2n9a1ukj3f0pgn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.examsaathi.app",
+            "certificate_hash": "eeba1285895e4e669fa43d8272f1c352054d95db"
+          }
+        },
+        {
+          "client_id": "326191353502-rm5mdc7t3ol475o4usmd0ga1b84crd7m.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAEq5z72_oW0UX1EloyeaWk_yp5Cq2Ffuo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "326191353502-rm5mdc7t3ol475o4usmd0ga1b84crd7m.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

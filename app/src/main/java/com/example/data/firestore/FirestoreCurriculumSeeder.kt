@@ -244,11 +244,7 @@ object FirestoreCurriculumSeeder {
             initialLeaderboardStudents.forEach { studentMap ->
                 val uId = studentMap["userId"] as String
                 runCatching {
-                    com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                        .collection("leaderboard")
-                        .document(uId)
-                        .set(studentMap, com.google.firebase.firestore.SetOptions.merge())
-                        .await()
+                    firestoreService.seedLeaderboardEntry(uId, studentMap)
                 }
                 itemsUploaded++
             }
