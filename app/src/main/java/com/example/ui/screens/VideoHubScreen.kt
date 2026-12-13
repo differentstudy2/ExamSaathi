@@ -16,7 +16,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +86,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -282,8 +282,8 @@ fun VideoHubScreen(
 ) {
     BackHandler(onBack = onBack)
 
-    val isDark = isSystemInDarkTheme()
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.background.luminance() < 0.5f
     val profile by viewModel.studentProfile.collectAsStateWithLifecycle()
     val subjects by viewModel.subjects.collectAsStateWithLifecycle()
     val selectedSubjectId by viewModel.selectedSubjectId.collectAsStateWithLifecycle()
@@ -331,8 +331,8 @@ fun VideoHubScreen(
         }
     }
 
-    LaunchedEffect(subjects) {
-        if (selectedSubjectId.isBlank() && subjects.isNotEmpty()) {
+    LaunchedEffect(subjects, selectedSubjectId) {
+        if (subjects.isNotEmpty() && subjects.none { it.id == selectedSubjectId }) {
             viewModel.selectSubject(subjects.first().id)
         }
     }
@@ -581,7 +581,9 @@ fun VideoHubScreen(
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                    modifier = Modifier
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp)
                                 ) {
                                     Surface(
                                         shape = CircleShape,

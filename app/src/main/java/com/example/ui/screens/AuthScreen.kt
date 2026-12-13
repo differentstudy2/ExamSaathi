@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -30,12 +36,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -62,6 +70,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -77,8 +86,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -97,6 +109,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -107,8 +122,9 @@ import com.example.ui.theme.AppCard
 import com.example.ui.theme.AppDesign
 import com.example.ui.theme.CorrectGreen
 import com.example.ui.theme.WrongRed
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class AuthMode {
@@ -160,57 +176,49 @@ fun AuthScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val fieldLabelColor = if (isDark) Color(0xFFC4B5FD) else Color(0xFF3E3B99)
+    val fieldIconTint = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5)
+
     val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = AppDesign.Colors.cardSurface(),
-        unfocusedContainerColor = AppDesign.Colors.screenBackground(),
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = AppDesign.Colors.cardBorder(),
-        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        focusedContainerColor = if (isDark) Color(0xFF212642) else Color.White,
+        unfocusedContainerColor = if (isDark) Color(0xFF1A1E36) else Color(0xFFF3F5FA),
+        focusedBorderColor = if (isDark) Color(0xFF8B7BFF) else Color(0xFF5B4CE6),
+        unfocusedBorderColor = if (isDark) Color(0xFF32395C) else Color(0xFFD5DAE9),
+        focusedLabelColor = fieldLabelColor,
         unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-        focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
-        unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
+        focusedLeadingIconColor = fieldIconTint,
+        unfocusedLeadingIconColor = fieldIconTint,
+        focusedTrailingIconColor = fieldIconTint,
         unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         focusedTextColor = MaterialTheme.colorScheme.onSurface,
         unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-        cursorColor = MaterialTheme.colorScheme.primary
+        cursorColor = fieldIconTint
     )
 
     val triggerGoogleSignIn: () -> Unit = {
         if (!isGoogleLoading && !isLoading) {
             isGoogleLoading = true
-            val webClientId = try {
-                val resId = context.resources.getIdentifier(
-                    "default_web_client_id",
-                    "string",
-                    context.packageName
-                )
-                if (resId != 0) {
-                    context.getString(resId)
-                } else {
-                    "366497072906-jm8qgok7npfnb7egr7lrn2b02rntp36t.apps.googleusercontent.com"
-                }
-            } catch (_: Exception) {
-                "366497072906-jm8qgok7npfnb7egr7lrn2b02rntp36t.apps.googleusercontent.com"
-            }
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
-                .setAutoSelectEnabled(false)
+            val webClientId = context.getString(R.string.default_web_client_id)
+            val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
                 .build()
 
             val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
+                .addCredentialOption(signInWithGoogleOption)
                 .build()
+
+            val activityContext = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>()
+                .firstOrNull() ?: context
 
             scope.launch {
                 try {
                     localError = null
                     val result = credentialManager.getCredential(
                         request = request,
-                        context = context
+                        context = activityContext
                     )
                     val credential = result.credential
                     if (credential is GoogleIdTokenCredential) {
@@ -220,8 +228,11 @@ fun AuthScreen(
                             credential.id
                         )
                     }
-                } catch (_: GetCredentialCancellationException) {
+                } catch (e: GetCredentialCancellationException) {
+                    Log.w("Auth", "Google Sign-In cancelled or dismissed", e)
                     localError = null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: NoCredentialException) {
                     showNoAccountDialog = true
                     localError = if (isBengali) {
@@ -290,10 +301,12 @@ fun AuthScreen(
         onClearError()
     }
 
+    val fieldShape = RoundedCornerShape(14.dp)
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(AppDesign.Colors.screenBackground())
+            .authAtmosphericBackdrop(isDark = isDark)
             .statusBarsPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
@@ -302,7 +315,7 @@ fun AuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDesign.Spacing.ScreenHorizontal, vertical = 24.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp)
                 .imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -313,160 +326,50 @@ fun AuthScreen(
                     .widthIn(max = 460.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 1. Brand Identity Header
+                // 1. Hero Brand Identity & Floating Academic Illustrations
+                AuthHeroBrandSection(
+                    authMode = authMode,
+                    isBengali = isBengali,
+                    isDark = isDark
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // 2. Frosted Glassmorphic Auth Card
                 Surface(
-                    shape = AppDesign.Radius.CardShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = AppDesign.Elevation.Card,
-                    modifier = Modifier.size(64.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.School,
-                            contentDescription = "ExamSaathi",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append("Exam")
-                        }
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append("Saathi")
-                        }
+                    shape = RoundedCornerShape(26.dp),
+                    color = if (isDark) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+                    } else {
+                        Color.White.copy(alpha = 0.86f)
                     },
-                    style = AppDesign.Text.Title,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = when (authMode) {
-                        AuthMode.SIGN_IN -> if (isBengali) {
-                            "স্মার্ট পরীক্ষার প্রস্তুতি — অ্যাকাউন্টে সাইন ইন করুন"
-                        } else {
-                            "Smart Exam Prep — Sign in to continue"
-                        }
-                        AuthMode.SIGN_UP -> if (isBengali) {
-                            "নতুন অ্যাকাউন্ট তৈরি করে প্রস্তুতি শুরু করুন"
-                        } else {
-                            "Create your account to start learning"
-                        }
-                        AuthMode.FORGOT_PASSWORD -> if (isBengali) {
-                            "ইমেইল দিয়ে সহজেই পাসওয়ার্ড রিসেট করুন"
-                        } else {
-                            "Reset your password via email"
-                        }
-                    },
-                    style = AppDesign.Text.Caption,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // 2. Main Auth Card (16.dp pure white card matching ExamSaathi design system)
-                AppCard(
-                    contentPadding = PaddingValues(20.dp),
-                    modifier = Modifier.testTag("auth_form_container")
+                    border = BorderStroke(
+                        1.5.dp,
+                        if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.95f)
+                    ),
+                    shadowElevation = 14.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_form_container")
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         // Mode Switcher or Back Header for Forgot Password
                         if (authMode != AuthMode.FORGOT_PASSWORD) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(AppDesign.Button.Height)
-                                    .clip(AppDesign.Radius.ButtonShape)
-                                    .background(AppDesign.Colors.screenBackground())
-                                    .border(
-                                        BorderStroke(1.dp, AppDesign.Colors.cardBorder()),
-                                        AppDesign.Radius.ButtonShape
-                                    )
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                val isSignIn = authMode == AuthMode.SIGN_IN
-                                val isSignUp = authMode == AuthMode.SIGN_UP
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(AppDesign.Radius.ButtonShape)
-                                        .background(
-                                            if (isSignIn) MaterialTheme.colorScheme.primary else Color.Transparent
-                                        )
-                                        .clickable {
-                                            authMode = AuthMode.SIGN_IN
-                                            localError = null
-                                            onClearError()
-                                        }
-                                        .testTag("tab_signin"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isBengali) "সাইন ইন" else "Sign In",
-                                        style = if (isSignIn) AppDesign.Text.BodyBold else AppDesign.Text.Body,
-                                        color = if (isSignIn) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            AuthModeSegmentedPill(
+                                authMode = authMode,
+                                isBengali = isBengali,
+                                isDark = isDark,
+                                onSelectMode = { targetMode ->
+                                    authMode = targetMode
+                                    localError = null
+                                    onClearError()
                                 }
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(AppDesign.Radius.ButtonShape)
-                                        .background(
-                                            if (isSignUp) MaterialTheme.colorScheme.primary else Color.Transparent
-                                        )
-                                        .clickable {
-                                            authMode = AuthMode.SIGN_UP
-                                            localError = null
-                                            onClearError()
-                                        }
-                                        .testTag("tab_signup"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isBengali) "নতুন অ্যাকাউন্ট" else "Sign Up",
-                                        style = if (isSignUp) AppDesign.Text.BodyBold else AppDesign.Text.Body,
-                                        color = if (isSignUp) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                            )
                         } else {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -489,7 +392,7 @@ fun AuthScreen(
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "লগইন স্ক্রিনে ফিরে যান",
+                                    text = if (isBengali) "লগইন স্ক্রিনে ফিরে যান" else "Back to Sign In",
                                     style = AppDesign.Text.BodyBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -503,9 +406,9 @@ fun AuthScreen(
                                 displayError.contains("Developer console", ignoreCase = true) ||
                                 displayError.contains("10")
                             Surface(
-                                shape = AppDesign.Radius.ButtonShape,
-                                color = WrongRed.copy(alpha = 0.08f),
-                                border = BorderStroke(1.dp, WrongRed.copy(alpha = 0.3f)),
+                                shape = RoundedCornerShape(14.dp),
+                                color = WrongRed.copy(alpha = 0.09f),
+                                border = BorderStroke(1.dp, WrongRed.copy(alpha = 0.30f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(
@@ -535,7 +438,7 @@ fun AuthScreen(
                                     )
                                     if (isSha1Error) {
                                         Text(
-                                            text = "সাহায্য",
+                                            text = if (isBengali) "সাহায্য" else "Help",
                                             style = AppDesign.Text.CaptionBold,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(start = 6.dp)
@@ -547,9 +450,9 @@ fun AuthScreen(
 
                         if (!successMessage.isNullOrBlank()) {
                             Surface(
-                                shape = AppDesign.Radius.ButtonShape,
-                                color = CorrectGreen.copy(alpha = 0.08f),
-                                border = BorderStroke(1.dp, CorrectGreen.copy(alpha = 0.3f)),
+                                shape = RoundedCornerShape(14.dp),
+                                color = CorrectGreen.copy(alpha = 0.09f),
+                                border = BorderStroke(1.dp, CorrectGreen.copy(alpha = 0.30f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -575,184 +478,248 @@ fun AuthScreen(
 
                         // Full Name (Sign Up)
                         AnimatedVisibility(visible = authMode == AuthMode.SIGN_UP) {
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it },
-                                label = { Text("আপনার নাম", style = AppDesign.Text.Caption) },
-                                placeholder = { Text("আপনার পুরো নাম লিখুন", style = AppDesign.Text.Body) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(AppDesign.IconSize.Small)
-                                    )
-                                },
-                                singleLine = true,
-                                textStyle = AppDesign.Text.Body,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(
-                                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                                ),
-                                shape = AppDesign.Radius.ButtonShape,
-                                colors = textFieldColors,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_full_name")
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (isBengali) "আপনার নাম" else "Full Name",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = fieldLabelColor
+                                )
+                                OutlinedTextField(
+                                    value = name,
+                                    onValueChange = { name = it },
+                                    placeholder = {
+                                        Text(
+                                            text = if (isBengali) "আপনার পুরো নাম লিখুন" else "Enter your full name",
+                                            style = AppDesign.Text.Body
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Person,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    singleLine = true,
+                                    textStyle = AppDesign.Text.Body,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                    keyboardActions = KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                                    ),
+                                    shape = fieldShape,
+                                    colors = textFieldColors,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("input_full_name")
+                                )
+                            }
                         }
 
-                        // Email Input
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            label = { Text("ইমেইল ঠিকানা", style = AppDesign.Text.Caption) },
-                            placeholder = { Text("আপনার ইমেইল লিখুন", style = AppDesign.Text.Body) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Email,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AppDesign.IconSize.Small)
-                                )
-                            },
-                            singleLine = true,
-                            textStyle = AppDesign.Text.Body,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Email,
-                                imeAction = if (authMode == AuthMode.FORGOT_PASSWORD) ImeAction.Done else ImeAction.Next
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                                onDone = {
-                                    focusManager.clearFocus()
-                                    if (authMode == AuthMode.FORGOT_PASSWORD) {
-                                        onForgotPassword(email)
-                                    }
-                                }
-                            ),
-                            shape = AppDesign.Radius.ButtonShape,
-                            colors = textFieldColors,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("input_email")
-                        )
-
-                        // Password Input
-                        if (authMode != AuthMode.FORGOT_PASSWORD) {
+                        // Email Input (External Label + Soft Rounded Input)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (isBengali) "ইমেইল ঠিকানা" else "Email Address",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = fieldLabelColor
+                            )
                             OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it },
-                                label = { Text("পাসওয়ার্ড", style = AppDesign.Text.Caption) },
-                                placeholder = { Text("কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড", style = AppDesign.Text.Body) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Lock,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(AppDesign.IconSize.Small)
+                                value = email,
+                                onValueChange = { email = it },
+                                placeholder = {
+                                    Text(
+                                        text = if (isBengali) "আপনার ইমেইল দিন" else "Enter your email",
+                                        style = AppDesign.Text.Body
                                     )
                                 },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = { showPassword = !showPassword },
-                                        modifier = Modifier.size(AppDesign.Spacing.MinTouchTarget)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (showPassword) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                            contentDescription = if (showPassword) "পাসওয়ার্ড লুকান" else "পাসওয়ার্ড দেখুন",
-                                            modifier = Modifier.size(AppDesign.IconSize.Small),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                },
-                                visualTransformation = if (showPassword) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Email,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 },
                                 singleLine = true,
                                 textStyle = AppDesign.Text.Body,
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Password,
-                                    imeAction = if (authMode == AuthMode.SIGN_UP) ImeAction.Next else ImeAction.Done
+                                    keyboardType = KeyboardType.Email,
+                                    imeAction = if (authMode == AuthMode.FORGOT_PASSWORD) ImeAction.Done else ImeAction.Next
                                 ),
                                 keyboardActions = KeyboardActions(
                                     onNext = { focusManager.moveFocus(FocusDirection.Down) },
                                     onDone = {
                                         focusManager.clearFocus()
-                                        onSignIn(email, password)
+                                        if (authMode == AuthMode.FORGOT_PASSWORD) {
+                                            onForgotPassword(email)
+                                        }
                                     }
                                 ),
-                                shape = AppDesign.Radius.ButtonShape,
+                                shape = fieldShape,
                                 colors = textFieldColors,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("input_password")
+                                    .testTag("input_email")
                             )
+                        }
+
+                        // Password Input (External Label + Soft Rounded Input)
+                        if (authMode != AuthMode.FORGOT_PASSWORD) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (isBengali) "পাসওয়ার্ড" else "Password",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = fieldLabelColor
+                                )
+                                OutlinedTextField(
+                                    value = password,
+                                    onValueChange = { password = it },
+                                    placeholder = {
+                                        Text(
+                                            text = if (authMode == AuthMode.SIGN_UP) {
+                                                if (isBengali) "কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড" else "At least 6 characters"
+                                            } else {
+                                                "••••••••"
+                                            },
+                                            style = AppDesign.Text.Body
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = { showPassword = !showPassword },
+                                            modifier = Modifier.size(AppDesign.Spacing.MinTouchTarget)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (showPassword) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                contentDescription = if (showPassword) "পাসওয়ার্ড লুকান" else "পাসওয়ার্ড দেখুন",
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    visualTransformation = if (showPassword) {
+                                        VisualTransformation.None
+                                    } else {
+                                        PasswordVisualTransformation()
+                                    },
+                                    singleLine = true,
+                                    textStyle = AppDesign.Text.Body,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = if (authMode == AuthMode.SIGN_UP) ImeAction.Next else ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                        onDone = {
+                                            focusManager.clearFocus()
+                                            onSignIn(email, password)
+                                        }
+                                    ),
+                                    shape = fieldShape,
+                                    colors = textFieldColors,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("input_password")
+                                )
+                            }
                         }
 
                         // Confirm Password + Terms (Sign Up)
                         if (authMode == AuthMode.SIGN_UP) {
-                            OutlinedTextField(
-                                value = confirmPassword,
-                                onValueChange = { confirmPassword = it },
-                                label = { Text("পাসওয়ার্ড নিশ্চিতকরণ", style = AppDesign.Text.Caption) },
-                                placeholder = { Text("একই পাসওয়ার্ড পুনরায় লিখুন", style = AppDesign.Text.Body) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(AppDesign.IconSize.Small)
-                                    )
-                                },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = { showPassword = !showPassword },
-                                        modifier = Modifier.size(AppDesign.Spacing.MinTouchTarget)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (showPassword) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                            contentDescription = if (showPassword) "পাসওয়ার্ড লুকান" else "পাসওয়ার্ড দেখুন",
-                                            modifier = Modifier.size(AppDesign.IconSize.Small),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (isBengali) "পাসওয়ার্ড নিশ্চিতকরণ" else "Confirm Password",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = fieldLabelColor
+                                )
+                                OutlinedTextField(
+                                    value = confirmPassword,
+                                    onValueChange = { confirmPassword = it },
+                                    placeholder = {
+                                        Text(
+                                            text = if (isBengali) "একই পাসওয়ার্ড পুনরায় লিখুন" else "Re-enter the same password",
+                                            style = AppDesign.Text.Body
                                         )
-                                    }
-                                },
-                                visualTransformation = if (showPassword) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                singleLine = true,
-                                textStyle = AppDesign.Text.Body,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Password,
-                                    imeAction = ImeAction.Done
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        if (!termsAccepted) {
-                                            localError = if (isBengali) {
-                                                "অনুগ্রহ করে শর্তাবলী ও গোপনীয়তা নীতি মেনে নিয়ে চেকবক্সে টিক দিন।"
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = { showPassword = !showPassword },
+                                            modifier = Modifier.size(AppDesign.Spacing.MinTouchTarget)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (showPassword) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                contentDescription = if (showPassword) "পাসওয়ার্ড লুকান" else "পাসওয়ার্ড দেখুন",
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    visualTransformation = if (showPassword) {
+                                        VisualTransformation.None
+                                    } else {
+                                        PasswordVisualTransformation()
+                                    },
+                                    singleLine = true,
+                                    textStyle = AppDesign.Text.Body,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = {
+                                            focusManager.clearFocus()
+                                            if (!termsAccepted) {
+                                                localError = if (isBengali) {
+                                                    "অনুগ্রহ করে শর্তাবলী ও গোপনীয়তা নীতি মেনে নিয়ে চেকবক্সে টিক দিন।"
+                                                } else {
+                                                    "Please accept the Terms & Privacy Policy to proceed."
+                                                }
+                                            } else if (password == confirmPassword) {
+                                                onSignUp(name, school, district, targetExam, email, password)
                                             } else {
-                                                "Please accept the Terms & Privacy Policy to proceed."
-                                            }
-                                        } else if (password == confirmPassword) {
-                                            onSignUp(name, school, district, targetExam, email, password)
-                                        } else {
-                                            localError = if (isBengali) {
-                                                "দুটি পাসওয়ার্ড মেলেনি।"
-                                            } else {
-                                                "Passwords do not match."
+                                                localError = if (isBengali) {
+                                                    "দুটি পাসওয়ার্ড মেলেনি।"
+                                                } else {
+                                                    "Passwords do not match."
+                                                }
                                             }
                                         }
-                                    }
-                                ),
-                                shape = AppDesign.Radius.ButtonShape,
-                                colors = textFieldColors,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("input_confirm_password")
-                            )
+                                    ),
+                                    shape = fieldShape,
+                                    colors = textFieldColors,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("input_confirm_password")
+                                )
+                            }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -762,7 +729,7 @@ fun AuthScreen(
                                     checked = termsAccepted,
                                     onCheckedChange = { termsAccepted = it },
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = MaterialTheme.colorScheme.primary,
+                                        checkedColor = fieldIconTint,
                                         uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
@@ -781,7 +748,7 @@ fun AuthScreen(
                                         style = AppDesign.Text.CaptionBold.copy(
                                             textDecoration = TextDecoration.Underline
                                         ),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = fieldIconTint,
                                         modifier = Modifier.clickable {
                                             selectedTermsTab = 0
                                             showTermsDialog = true
@@ -797,7 +764,7 @@ fun AuthScreen(
                                         style = AppDesign.Text.CaptionBold.copy(
                                             textDecoration = TextDecoration.Underline
                                         ),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = fieldIconTint,
                                         modifier = Modifier.clickable {
                                             selectedTermsTab = 1
                                             showTermsDialog = true
@@ -812,7 +779,7 @@ fun AuthScreen(
                             }
                         }
 
-                        // Forgot Password Link (accessible 48.dp touch target)
+                        // Forgot Password Right-Aligned Link with Chevron (accessible 48.dp touch target)
                         if (authMode == AuthMode.SIGN_IN) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -824,20 +791,34 @@ fun AuthScreen(
                                         localError = null
                                         onClearError()
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     modifier = Modifier.heightIn(min = AppDesign.Spacing.MinTouchTarget)
                                 ) {
                                     Text(
-                                        text = "পাসওয়ার্ড ভুলে গেছেন?",
-                                        style = AppDesign.Text.CaptionBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = if (isBengali) "পাসওয়ার্ড ভুলে গেছেন?" else "Forgot password?",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = fieldLabelColor
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = fieldLabelColor,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
                         }
 
-                        // Primary Action Button (Indigo #3A0FCE, 12.dp radius, 48.dp height)
-                        Button(
+                        // Primary Glowing Gradient Pill CTA
+                        AuthGradientPillButton(
+                            text = when (authMode) {
+                                AuthMode.SIGN_IN -> if (isBengali) "সাইন ইন করুন" else "Sign In"
+                                AuthMode.SIGN_UP -> if (isBengali) "অ্যাকাউন্ট তৈরি করুন" else "Create Account"
+                                AuthMode.FORGOT_PASSWORD -> if (isBengali) "রিসেট লিংক পাঠান" else "Send Reset Link"
+                            },
+                            isLoading = isLoading,
+                            enabled = !isLoading && !isGoogleLoading,
                             onClick = {
                                 focusManager.clearFocus()
                                 localError = null
@@ -850,7 +831,7 @@ fun AuthScreen(
                                             } else {
                                                 "Please accept the Terms & Privacy Policy to proceed."
                                             }
-                                            return@Button
+                                            return@AuthGradientPillButton
                                         }
                                         if (password != confirmPassword) {
                                             localError = if (isBengali) {
@@ -858,90 +839,42 @@ fun AuthScreen(
                                             } else {
                                                 "Passwords do not match."
                                             }
-                                            return@Button
+                                            return@AuthGradientPillButton
                                         }
                                         onSignUp(name, school, district, targetExam, email, password)
                                     }
                                     AuthMode.FORGOT_PASSWORD -> onForgotPassword(email)
                                 }
                             },
-                            enabled = !isLoading && !isGoogleLoading,
-                            shape = AppDesign.Radius.ButtonShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = AppDesign.Button.Height)
-                                .testTag("auth_submit_btn")
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text(
-                                    text = when (authMode) {
-                                        AuthMode.SIGN_IN -> "সাইন ইন"
-                                        AuthMode.SIGN_UP -> "অ্যাকাউন্ট তৈরি করুন"
-                                        AuthMode.FORGOT_PASSWORD -> "রিসেট লিংক পাঠান"
-                                    },
-                                    style = AppDesign.Text.BodyBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AppDesign.IconSize.Small)
-                                )
-                            }
-                        }
+                            modifier = Modifier.testTag("auth_submit_btn")
+                        )
 
-                        // Social Auth Divider + Google Sign-In Button
+                        // Social Auth Pill Divider + Elevated Pill Google Sign-In Button
                         if (authMode != AuthMode.FORGOT_PASSWORD) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = AppDesign.Colors.cardBorder()
-                                )
-                                Text(
-                                    text = "অথবা",
-                                    style = AppDesign.Text.Caption,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = AppDesign.Colors.cardBorder()
-                                )
-                            }
+                            AuthOrPillDivider(
+                                isBengali = isBengali,
+                                isDark = isDark
+                            )
 
                             Surface(
                                 onClick = triggerGoogleSignIn,
                                 enabled = !isLoading && !isGoogleLoading,
-                                shape = AppDesign.Radius.ButtonShape,
-                                color = AppDesign.Colors.cardSurface(),
-                                border = BorderStroke(1.dp, AppDesign.Colors.cardBorder()),
+                                shape = CircleShape,
+                                color = if (isDark) Color(0xFF232744) else Color.White,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE4E8F5)
+                                ),
+                                shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = AppDesign.Button.Height)
+                                    .heightIn(min = 50.dp)
                                     .testTag("google_signin_btn")
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
@@ -949,7 +882,7 @@ fun AuthScreen(
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(18.dp),
                                             strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = fieldIconTint
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
@@ -963,7 +896,7 @@ fun AuthScreen(
                                         Image(
                                             painter = painterResource(id = R.drawable.ic_google_logo),
                                             contentDescription = "Google Logo",
-                                            modifier = Modifier.size(AppDesign.IconSize.Small)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
@@ -972,7 +905,8 @@ fun AuthScreen(
                                             } else {
                                                 if (isBengali) "গুগল দিয়ে সাইন ইন করুন" else "Sign in with Google"
                                             },
-                                            style = AppDesign.Text.BodyBold,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -984,10 +918,13 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // 3. Clean, Uncluttered Guest Mode / Sign-In Switch Link below the Card
-                TextButton(
+                // 3. Floating Frosted Pill Guest Mode / Sign-In Switch Link below the Card
+                AuthFloatingGuestPill(
+                    authMode = authMode,
+                    isBengali = isBengali,
+                    isDark = isDark,
                     onClick = {
                         if (authMode == AuthMode.SIGN_UP) {
                             authMode = AuthMode.SIGN_IN
@@ -996,53 +933,10 @@ fun AuthScreen(
                         } else {
                             onContinueAsGuest()
                         }
-                    },
-                    shape = AppDesign.Radius.ButtonShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .heightIn(min = AppDesign.Spacing.MinTouchTarget)
-                        .testTag(
-                            if (authMode == AuthMode.SIGN_UP) "go_to_signin_btn" else "continue_as_guest_btn"
-                        )
-                ) {
-                    if (authMode == AuthMode.SIGN_UP) {
-                        Text(
-                            text = buildAnnotatedString {
-                                append("আগেই অ্যাকাউন্ট আছে? ")
-                                withStyle(
-                                    SpanStyle(
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                ) {
-                                    append("সাইন ইন করুন")
-                                }
-                            },
-                            style = AppDesign.Text.Body,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Explore,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(AppDesign.IconSize.Small)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isBengali) "গেস্ট হিসেবে ঘুরে দেখুন" else "Continue as Guest",
-                            style = AppDesign.Text.BodyBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(AppDesign.IconSize.Small)
-                        )
                     }
-                }
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
 
@@ -1091,49 +985,275 @@ fun AuthScreen(
             )
         }
 
-        // Dialog when no Google accounts exist on device
+        // Dialog when no Google accounts exist on device (floating overlapping Google badge design)
         if (showNoAccountDialog) {
-            AlertDialog(
+            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val cardSurface = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White
+            val primaryActionColor = if (isDark) Color(0xFF6366F1) else Color(0xFF3E2FD1)
+            val outlineBorderColor = if (isDark) Color(0xFF818CF8) else Color(0xFF4338CA)
+
+            Dialog(
                 onDismissRequest = { showNoAccountDialog = false },
-                shape = AppDesign.Radius.CardShape,
-                containerColor = MaterialTheme.colorScheme.surface,
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(AppDesign.IconSize.Medium)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isBengali) "গুগল অ্যাকাউন্ট পাওয়া যায়নি" else "No Google Account Found",
-                            style = AppDesign.Text.Title,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                },
-                text = {
-                    Text(
-                        text = if (isBengali) {
-                            "আপনার ডিভাইসে কোনো সক্রিয় গুগল অ্যাকাউন্ট যুক্ত নেই। ফোনের সেটিংস → অ্যাকাউন্টস থেকে গুগল অ্যাকাউন্ট যোগ করুন অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।"
-                        } else {
-                            "No active Google account is signed in on this device. Please add a Google account in device Settings or sign in using your email and password."
-                        },
-                        style = AppDesign.Text.Body,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { showNoAccountDialog = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = AppDesign.Radius.ButtonShape
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 360.dp)
+                        .testTag("no_google_account_dialog"),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    // Elevated Rounded Card positioned beneath the floating badge
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = cardSurface,
+                        shadowElevation = if (isDark) 6.dp else 14.dp,
+                        border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)) else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 42.dp)
                     ) {
-                        Text(if (isBengali) "ঠিক আছে" else "OK", style = AppDesign.Text.CaptionBold)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 22.dp, end = 22.dp, top = 54.dp, bottom = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (isBengali) "গুগল অ্যাকাউন্ট পাওয়া যায়নি" else "No Google Account Found",
+                                style = AppDesign.Text.Title.copy(
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    lineHeight = 25.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = if (isBengali) {
+                                        "আপনার ডিভাইসে কোনো সক্রিয় গুগল অ্যাকাউন্ট যুক্ত নেই।"
+                                    } else {
+                                        "No active Google account is linked to your device."
+                                    },
+                                    style = AppDesign.Text.Body.copy(
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "•",
+                                        style = AppDesign.Text.BodyBold.copy(fontSize = 14.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (isBengali) {
+                                            "ফোনের সেটিংস → অ্যাকাউন্টস থেকে গুগল অ্যাকাউন্ট যোগ করুন"
+                                        } else {
+                                            "Add a Google account from device Settings → Accounts"
+                                        },
+                                        style = AppDesign.Text.Body.copy(
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 19.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "•",
+                                        style = AppDesign.Text.BodyBold.copy(fontSize = 14.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (isBengali) {
+                                            "অথবা ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন"
+                                        } else {
+                                            "Or sign in using your email and password"
+                                        },
+                                        style = AppDesign.Text.Body.copy(
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 19.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(22.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Left Outlined Pill Button -> Opens Android Account Settings
+                                OutlinedButton(
+                                    onClick = {
+                                        showNoAccountDialog = false
+                                        try {
+                                            val addAccountIntent = Intent(Settings.ACTION_ADD_ACCOUNT).apply {
+                                                putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(addAccountIntent)
+                                        } catch (_: Exception) {
+                                            try {
+                                                val syncIntent = Intent(Settings.ACTION_SYNC_SETTINGS).apply {
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                }
+                                                context.startActivity(syncIntent)
+                                            } catch (_: Exception) {
+                                                try {
+                                                    val settingsIntent = Intent(Settings.ACTION_SETTINGS).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                    context.startActivity(settingsIntent)
+                                                } catch (_: Exception) {
+                                                }
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.4.dp, outlineBorderColor),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                        .testTag("no_google_account_settings_btn")
+                                ) {
+                                    Text(
+                                        text = if (isBengali) "সেটিংস-এ যান" else "Settings",
+                                        style = AppDesign.Text.CaptionBold.copy(
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = outlineBorderColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                // Right Filled Royal Indigo Pill Button -> Dismiss
+                                Button(
+                                    onClick = { showNoAccountDialog = false },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = primaryActionColor,
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                        .testTag("no_google_account_ok_btn")
+                                ) {
+                                    Text(
+                                        text = if (isBengali) "ঠিক আছে" else "OK",
+                                        style = AppDesign.Text.CaptionBold.copy(
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Floating Overlapping Google Logo + Amber Warning Badge
+                    Box(
+                        modifier = Modifier.size(86.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // Outer frosted glass halo ring
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = CircleShape,
+                                    ambientColor = Color.Black.copy(alpha = 0.22f),
+                                    spotColor = Color.Black.copy(alpha = 0.22f)
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = if (isDark) 0.24f else 0.52f),
+                                            Color.White.copy(alpha = if (isDark) 0.14f else 0.82f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color = Color.White.copy(alpha = if (isDark) 0.42f else 0.85f),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // Inner crisp white circle holding Google 'G' logo
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(66.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_google_logo),
+                                        contentDescription = "Google",
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Mini Amber Exclamation Badge at bottom-right
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 6.dp, bottom = 6.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF59E0B))
+                                .border(2.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "!",
+                                style = AppDesign.Text.CaptionBold.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black
+                                ),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
-            )
+            }
         }
 
         // Terms of Service and Privacy Policy Dialog

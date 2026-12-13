@@ -525,7 +525,7 @@ private fun HomeIndigoHeroHeader(
                     Text(
                         text = "ExamSaathi",
                         style = AppDesign.Text.Title.copy(
-                            fontSize = 20.sp,
+                            fontSize = 18.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.3).sp
                         ),
@@ -537,7 +537,7 @@ private fun HomeIndigoHeroHeader(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     // Glowing Golden Pro Pill
                     val proGoldBrush = remember(profile.isPro) {
@@ -567,17 +567,17 @@ private fun HomeIndigoHeroHeader(
                                 shape = CircleShape
                             )
                             .clickable(onClick = onOpenPro)
-                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
                             .testTag("home_pro_badge_btn"),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             ProCrownVectorIcon(
                                 tint = Color(0xFF451A03),
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = if (profile.isPro) {
@@ -586,7 +586,7 @@ private fun HomeIndigoHeroHeader(
                                     if (isBengali) "প্রো" else "PRO"
                                 },
                                 style = AppDesign.Text.CaptionBold.copy(
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = Color(0xFF451A03),
@@ -604,9 +604,9 @@ private fun HomeIndigoHeroHeader(
                         modifier = Modifier.testTag("wallet_header_btn")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Box(
                                 modifier = Modifier

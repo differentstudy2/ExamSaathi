@@ -225,7 +225,7 @@ service cloud.firestore {
       allow update: if isAdmin() || (ownsUser(userId) && validUserProfileUpdate(userId));
       allow delete: if isAdmin();
 
-      match /{nestedDocument=**} {
+      match /{subcollection}/{nestedDocId=**} {
         allow read, write: if isAdmin() || ownsUser(userId);
       }
     }
