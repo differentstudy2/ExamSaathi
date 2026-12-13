@@ -1,0 +1,54 @@
+[
+  {
+    "id": "class_5_ben_ch1",
+    "subjectId": "class_5_wbbse_bengali",
+    "chapterNumber": 1,
+    "title": "গল্প",
+    "description": "পঞ্চম শ্রেণির পাতাবাহার বইয়ের বিভিন্ন শিক্ষণীয় গল্পসমূহ",
+    "totalTopics": 7,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_ben_ch2",
+    "subjectId": "class_5_wbbse_bengali",
+    "chapterNumber": 2,
+    "title": "কবিতা",
+    "description": "পঞ্চম শ্রেণির পাতাবাহার বইয়ের বিভিন্ন বিখ্যাত কবিতাসমূহ",
+    "totalTopics": 12,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_ben_ch3",
+    "subjectId": "class_5_wbbse_bengali",
+    "chapterNumber": 3,
+    "title": "গান",
+    "description": "দেশাত্মবোধক ও বিভিন্ন ঋতুকেন্দ্রিক গানসমূহ",
+    "totalTopics": 4,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_ben_ch4",
+    "subjectId": "class_5_wbbse_bengali",
+    "chapterNumber": 4,
+    "title": "অন্যান্য (নাটক, লোককথা ও জীবনী)",
+    "description": "নাটক, লোককথা ও জীবনীমূলক গদ্যের সমাহার",
+    "totalTopics": 3,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  }
+]

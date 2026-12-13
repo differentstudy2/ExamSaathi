@@ -1,0 +1,98 @@
+[
+  {
+    "id": "c10_hist_ch1",
+    "subjectId": "c10_history",
+    "chapterNumber": 1,
+    "title": "ইতিহাসের ধারণা",
+    "description": "নতুন সামাজিক ইতিহাস, খেলার ইতিহাস, পোশাক, দৃশ্যকলা, পরিবেশ ও নারী ইতিহাস চর্চা।",
+    "totalTopics": 5,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 80
+  },
+  {
+    "id": "c10_hist_ch2",
+    "subjectId": "c10_history",
+    "chapterNumber": 2,
+    "title": "সংস্কার : বৈশিষ্ট্য ও মূল্যায়ন",
+    "description": "সাময়িকপত্র, পাশ্চাত্য শিক্ষা বিস্তার, সমাজসংস্কার আন্দোলন ও বাংলার নবজাগরণ।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 75
+  },
+  {
+    "id": "c10_hist_ch3",
+    "subjectId": "c10_history",
+    "chapterNumber": 3,
+    "title": "প্রতিরোধ ও বিদ্রোহ: বৈশিষ্ট্য ও বিশ্লেষণ",
+    "description": "ঔপনিবেশিক অরণ্য আইন, চুয়াড়, কোল, সাঁওতাল, ওয়াহাবি, ফরাজি ও নীল বিদ্রোহ।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 70
+  },
+  {
+    "id": "c10_hist_ch4",
+    "subjectId": "c10_history",
+    "chapterNumber": 4,
+    "title": "সংঘবদ্ধতার গোড়ার কথা: বৈশিষ্ট্য ও বিশ্লেষণ",
+    "description": "১৮৫৭-র মহাবিদ্রোহ, মহারানীর ঘোষণাপত্র, জাতীয় সভার যুগ, আনন্দমঠ ও ভারতমাতা চিত্র।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 65
+  },
+  {
+    "id": "c10_hist_ch5",
+    "subjectId": "c10_history",
+    "chapterNumber": 5,
+    "title": "বিকল্প চিন্তা ও উদ্যোগ (১৯ শতকের মধ্যভাগ থেকে ২০ শতকের প্রথম ভাগ)",
+    "description": "বাংলায় ছাপাখানার বিকাশ, ইউ. রায় অ্যান্ড সন্স, শান্তিনিকেতন ও বিশ্বভারতী প্রতিষ্ঠা।",
+    "totalTopics": 3,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 70
+  },
+  {
+    "id": "c10_hist_ch6",
+    "subjectId": "c10_history",
+    "chapterNumber": 6,
+    "title": "বিশ শতকের ভারতে কৃষক, শ্রমিক ও বামপন্থী আন্দোলন",
+    "description": "বঙ্গভঙ্গ, অসহযোগ, আইন অমান্য ও ভারত ছাড়ো পর্বে কৃষক-শ্রমিক আন্দোলন এবং মানবেন্দ্রনাথ রায়।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 60
+  },
+  {
+    "id": "c10_hist_ch7",
+    "subjectId": "c10_history",
+    "chapterNumber": 7,
+    "title": "বিশ শতকের ভারতে নারী, ছাত্র ও প্রান্তিক জনগোষ্ঠীর আন্দোলন",
+    "description": "দীপালী সংঘ, প্রীতিলতা ওয়াদ্দেদার, মাতঙ্গিনী হাজরা, দলিত আন্দোলন ও হরিচাঁদ-গুরুচাঁদ ঠাকুর।",
+    "totalTopics": 3,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 65
+  },
+  {
+    "id": "c10_hist_ch8",
+    "subjectId": "c10_history",
+    "chapterNumber": 8,
+    "title": "উত্তর-ঔপনিবেশিক ভারত: বিশ শতকের দ্বিতীয় পর্ব",
+    "description": "দেশভাগ ও উদ্বাস্তু সমস্যা, দেশীয় রাজ্যগুলির অন্তর্ভুক্তি এবং ভাষার ভিত্তিতে রাজ্য পুনর্গঠন।",
+    "totalTopics": 3,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 60
+  }
+]

@@ -1,0 +1,67 @@
+[
+ {
+  "id": "c9_ls_ch1",
+  "subjectId": "class_9_wbbse_life_sci",
+  "chapterNumber": 1,
+  "title": "জীবন ও তার বৈচিত্র্য",
+  "description": "জীবনের মৌলিক ধর্ম, জীববিদ্যা ও তার শাখা, জীববৈচিত্র্যের শ্রেণিবিন্যাস: ট্যাক্সোনমি, পাঁচ রাজ্য, উদ্ভিদরাজ্যের শ্রেণিবিন্যাস, প্রাণীরাজ্যের শ্রেণিবিন্যাস",
+  "totalTopics": 6,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ls_ch2",
+  "subjectId": "class_9_wbbse_life_sci",
+  "chapterNumber": 2,
+  "title": "জীবনের সাংগঠনিক স্তর",
+  "description": "জৈব অণু ও তাদের আচরণ, কোশ, কলা: উদ্ভিদকলা, কলা: প্রাণীকলা, মানবদেহের প্রধান অঙ্গ ও তাদের কাজ",
+  "totalTopics": 5,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ls_ch3",
+  "subjectId": "class_9_wbbse_life_sci",
+  "chapterNumber": 3,
+  "title": "জীবনের শারীরবৃত্তীয় প্রক্রিয়া",
+  "description": "উদ্ভিদ শারীরবিদ্যা: সালোকসংশ্লেষ, খনিজ পুষ্টি, বাষ্পমোচন, জল, খনিজ, খাদ্য ও গ্যাসের পরিবহন, শ্বসন: অঙ্গস্তরে, শ্বসন: কোশস্তরে, পুষ্টি, সংবহন, রেচন",
+  "totalTopics": 9,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ls_ch4",
+  "subjectId": "class_9_wbbse_life_sci",
+  "chapterNumber": 4,
+  "title": "জীববিদ্যা ও মানবকল্যাণ",
+  "description": "অনাক্রম্যতা ও মানব রোগ, মানবকল্যাণে অণুজীব",
+  "totalTopics": 2,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ls_ch5",
+  "subjectId": "class_9_wbbse_life_sci",
+  "chapterNumber": 5,
+  "title": "পরিবেশ ও তার সম্পদ",
+  "description": "বাস্তুবিদ্যা ও বাস্তুতান্ত্রিক সংগঠন, প্রাকৃতিক সম্পদ ও তার স্থিতিশীল ব্যবহার",
+  "totalTopics": 2,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ }
+]

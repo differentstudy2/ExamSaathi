@@ -1,0 +1,62 @@
+[
+  {
+    "id": "c10_life_ch1",
+    "subjectId": "c10_life_sci",
+    "chapterNumber": 1,
+    "title": "জীবজগতে নিয়ন্ত্রণ ও সমন্বয়",
+    "description": "উদ্ভিদের সংবেদনশীলতা, উদ্ভিদ ও প্রাণী হরমোন, স্নায়ুতন্ত্র ও প্রাণীদের গমন।",
+    "totalTopics": 5,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 85
+  },
+  {
+    "id": "c10_life_ch2",
+    "subjectId": "c10_life_sci",
+    "chapterNumber": 2,
+    "title": "জীবনের প্রবাহমানতা",
+    "description": "কোশ বিভাজন ও কোশচক্র, জনন, সপুষ্পক উদ্ভিদের যৌন জনন এবং বৃদ্ধি ও বিকাশ।",
+    "totalTopics": 4,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 80
+  },
+  {
+    "id": "c10_life_ch3",
+    "subjectId": "c10_life_sci",
+    "chapterNumber": 3,
+    "title": "বংশগতি এবং কয়েকটি সাধারণ জিনগত রোগ",
+    "description": "মেন্ডেলের সূত্র, একসংকর ও দ্বিসংকর জনন, থ্যালাসেমিয়া, বর্ণান্ধতা ও হিমোফিলিয়া।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 75
+  },
+  {
+    "id": "c10_life_ch4",
+    "subjectId": "c10_life_sci",
+    "chapterNumber": 4,
+    "title": "অভিব্যক্তি ও অভিযোজন",
+    "description": "ল্যামার্কবাদ, ডারউইনবাদ, নিষ্ক্রিয় অঙ্গ, সমবৃত্তীয় অঙ্গ এবং ক্যাকটাস, মাছ ও উটের অভিযোজন।",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 70
+  },
+  {
+    "id": "c10_life_ch5",
+    "subjectId": "c10_life_sci",
+    "chapterNumber": 5,
+    "title": "পরিবেশ, তার সম্পদ এবং তাদের সংরক্ষণ",
+    "description": "নাইট্রোজেন চক্র, পরিবেশ দূষণ, ক্রমবর্ধমান মানব জনসমষ্টি এবং ইন-সিটু ও এক্স-সিটু জীববৈচিত্র্য সংরক্ষণ।",
+    "totalTopics": 4,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 75
+  }
+]

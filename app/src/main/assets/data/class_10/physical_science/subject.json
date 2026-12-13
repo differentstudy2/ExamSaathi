@@ -1,0 +1,12 @@
+{
+  "id": "c10_phy_sci",
+  "code": "PHYSICAL_SCIENCE",
+  "name": "ভৌতবিজ্ঞান",
+  "textbookName": "ভৌতবিজ্ঞান ও পরিবেশ",
+  "totalChapters": 13,
+  "completedChapters": 1,
+  "masteryPercentage": 78,
+  "colorHex": 4282090230,
+  "classId": "class_10_wbbse",
+  "stream": "common"
+}

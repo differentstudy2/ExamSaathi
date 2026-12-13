@@ -1,0 +1,50 @@
+[
+  {
+    "id": "c10_math_ch1",
+    "subjectId": "c10_math",
+    "chapterNumber": 1,
+    "title": "একচলবিশিষ্ট দ্বিঘাত সমীকরণ",
+    "description": "ax² + bx + c = 0 সমীকরণের বীজ, শ্রীধর আচার্যের সূত্র ও নিরূপক বিচার",
+    "totalTopics": 3,
+    "completedTopics": 2,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 65
+  },
+  {
+    "id": "c10_math_ch2",
+    "subjectId": "c10_math",
+    "chapterNumber": 2,
+    "title": "সরল সুদকষা ও চক্রবৃদ্ধি সুদ",
+    "description": "I = (Prt)/100, সমহার বৃদ্ধি-হ্রাস এবং চক্রবৃদ্ধি সুদের প্রয়োগ",
+    "totalTopics": 2,
+    "completedTopics": 1,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 50
+  },
+  {
+    "id": "c10_math_ch3",
+    "subjectId": "c10_math",
+    "chapterNumber": 3,
+    "title": "সদৃশতা ও পিথাগোরাসের উপপাদ্য",
+    "description": "জ্যামিতিক প্রমাণ, উপপাদ্য প্রয়োগ ও সমকোণী ত্রিভুজের ধর্ম",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 20
+  },
+  {
+    "id": "c10_math_ch4",
+    "subjectId": "c10_math",
+    "chapterNumber": 4,
+    "title": "ত্রিকোণমিতিক অনুপাত ও অভেদাবলি",
+    "description": "sin, cos, tan এর মান, পূরক কোণ এবং উচ্চতা ও দূরত্ব নির্ণয়",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 10
+  }
+]

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
+            <!-- Dark window background, matching the Compose DarkBackground (0xFF0F172A), so the cold-launch system splash is dark in dark mode. -->
+                    <item name="android:windowBackground">#FF0F172A</item>
+                        </style>
+                        </resources>

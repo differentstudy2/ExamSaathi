@@ -1,0 +1,80 @@
+[
+ {
+  "id": "c9_ben_ch1",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 1,
+  "title": "প্রথম পাঠ",
+  "description": "কলিঙ্গদেশে ঝড়-বৃষ্টি, ধীবর-বৃত্তান্ত, ইলিয়াস, সাত ভাই চম্পা",
+  "totalTopics": 4,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ben_ch2",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 2,
+  "title": "দ্বিতীয় পাঠ",
+  "description": "দাম, এই জীবন, নব নব সৃষ্টি, নূতন জীবন, বোড়ো সাধু",
+  "totalTopics": 5,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ben_ch3",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 3,
+  "title": "তৃতীয় পাঠ",
+  "description": "পথে প্রবাসে, ঘর, হিমালয় দর্শন, নোঙর, পালামৌ",
+  "totalTopics": 5,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ben_ch4",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 4,
+  "title": "চতুর্থ পাঠ",
+  "description": "খেয়া, আকাশে সাতটি তারা, বর্ষা, আবহমান",
+  "totalTopics": 4,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ben_ch5",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 5,
+  "title": "পঞ্চম পাঠ",
+  "description": "উপোস, ভাঙার গান, চিঠি, আমরা",
+  "totalTopics": 4,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ben_ch6",
+  "subjectId": "class_9_wbbse_bengali",
+  "chapterNumber": 6,
+  "title": "ষষ্ঠ পাঠ",
+  "description": "নিরুদ্দেশ, ব্যথার বাঁশি, ছুটি, জন্মভূমি আজ, রাধারাণী, এই তার পরিচয়, চন্দ্রনাথ",
+  "totalTopics": 7,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ }
+]

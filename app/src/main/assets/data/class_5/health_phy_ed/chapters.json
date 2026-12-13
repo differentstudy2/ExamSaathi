@@ -1,0 +1,41 @@
+[
+  {
+    "id": "class_5_wbbse_health_ch1",
+    "subjectId": "class_5_wbbse_health",
+    "chapterNumber": 1,
+    "title": "প্রথম পর্ব",
+    "description": "স্বাস্থ্য ও শারীরশিক্ষা: প্রার্থনা সভা থেকে শারীরিক সক্ষমতা বৃদ্ধি",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_wbbse_health_ch2",
+    "subjectId": "class_5_wbbse_health",
+    "chapterNumber": 2,
+    "title": "দ্বিতীয় পর্ব",
+    "description": "স্বাস্থ্য ও শারীরশিক্ষা: জিমন্যাস্টিকস থেকে অ্যাথলেটিক্স",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_wbbse_health_ch3",
+    "subjectId": "class_5_wbbse_health",
+    "chapterNumber": 3,
+    "title": "তৃতীয় পর্ব",
+    "description": "স্বাস্থ্য ও শারীরশিক্ষা: ছড়ার ব্যায়াম থেকে মূল্যবোধের শিক্ষা",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  }
+]

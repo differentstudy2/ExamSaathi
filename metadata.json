@@ -1,0 +1,6 @@
+{
+  "name": "ExamSaathi",
+  "description": "ExamSaathi: Ultimate gamified exam preparation and learning platform for students with real-time leaderboards, mock tests, subject battles, quizzes, and AI-powered study assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

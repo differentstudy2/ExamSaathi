@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ExamSaathi launcher icon foreground: indigo tile with a white E monogram -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+        android:height="108dp"
+            android:viewportWidth="108"
+                android:viewportHeight="108">
+                    <!-- Indigo tile, full-bleed so any launcher mask shows indigo -->
+                        <path
+                                android:fillColor="#FF4338CA"
+                                        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+                                            <!-- White E monogram, inside the 66dp safe zone -->
+                                                <path
+                                                        android:fillColor="#FFFFFFFF"
+                                                                android:pathData="M36,28 L74,28 L74,38 L46,38 L46,47 L66,47 L66,57 L46,57 L46,70 L74,70 L74,80 L36,80 Z" />
+                                                                </vector>

@@ -1,0 +1,41 @@
+[
+  {
+    "id": "class_5_eng_ch1",
+    "subjectId": "class_5_wbbse_english",
+    "chapterNumber": 1,
+    "title": "প্রথম পর্ব",
+    "description": "Butterfly Lesson-1 – Lesson-2",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_eng_ch2",
+    "subjectId": "class_5_wbbse_english",
+    "chapterNumber": 2,
+    "title": "দ্বিতীয় পর্ব",
+    "description": "Butterfly Lesson-3 – Lesson-8",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_eng_ch3",
+    "subjectId": "class_5_wbbse_english",
+    "chapterNumber": 3,
+    "title": "তৃতীয় পর্ব",
+    "description": "Butterfly Lesson-9 – Lesson-13",
+    "totalTopics": 4,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  }
+]

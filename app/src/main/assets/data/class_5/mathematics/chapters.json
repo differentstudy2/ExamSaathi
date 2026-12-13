@@ -1,0 +1,41 @@
+[
+  {
+    "id": "class_5_math_ch1",
+    "subjectId": "class_5_wbbse_math",
+    "chapterNumber": 1,
+    "title": "প্রথম পর্ব",
+    "description": "আমার গণিত: পূর্বপাঠের পুনরালোচনা থেকে সামান্য ভগ্নাংশের যোগ-বিয়োগ",
+    "totalTopics": 5,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_math_ch2",
+    "subjectId": "class_5_wbbse_math",
+    "chapterNumber": 2,
+    "title": "দ্বিতীয় পর্ব",
+    "description": "আমার গণিত: ভগ্নাংশের প্রকারভেদ থেকে চিত্রলেখ",
+    "totalTopics": 7,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_math_ch3",
+    "subjectId": "class_5_wbbse_math",
+    "chapterNumber": 3,
+    "title": "তৃতীয় পর্ব",
+    "description": "আমার গণিত: ঐকিক নিয়ম থেকে ভগ্নাংশ ও দশমিক ভগ্নাংশের তুল্যতা",
+    "totalTopics": 5,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  }
+]

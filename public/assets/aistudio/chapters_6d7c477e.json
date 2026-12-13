@@ -1,0 +1,32 @@
+[
+ {
+  "id": "class_7_wbbse_ben_gram_ch1",
+  "subjectId": "class_7_wbbse_ben_gram",
+  "chapterNumber": 1,
+  "title": "ব্যাকরণ",
+  "description": "বাংলা ভাষার শব্দ · বাংলা বানান · নানারকম শব্দ · শব্দ তৈরির কৌশল · কারক: বিভক্তি ও অনুসর্গ",
+  "totalTopics": 5,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_7_wbbse",
+  "contentData": "# ব্যাকরণ\n\n- বাংলা ভাষার শব্দ\n- বাংলা বানান\n- নানারকম শব্দ\n- শব্দ তৈরির কৌশল\n- কারক: বিভক্তি ও অনুসর্গ",
+  "solutionData": "## ব্যাকরণ\n\n- বাংলা ভাষার শব্দ\n- বাংলা বানান\n- নানারকম শব্দ\n- শব্দ তৈরির কৌশল\n- কারক: বিভক্তি ও অনুসর্গ"
+ },
+ {
+  "id": "class_7_wbbse_ben_gram_ch2",
+  "subjectId": "class_7_wbbse_ben_gram",
+  "chapterNumber": 2,
+  "title": "নির্মিতি",
+  "description": "পত্ররচনা · প্রবন্ধ রচনা · এককথায় প্রকাশ · বাগ্ধারা",
+  "totalTopics": 4,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_7_wbbse",
+  "contentData": "# নির্মিতি\n\n- পত্ররচনা\n- প্রবন্ধ রচনা\n- এককথায় প্রকাশ\n- বাগ্ধারা",
+  "solutionData": "## নির্মিতি\n\n- পত্ররচনা\n- প্রবন্ধ রচনা\n- এককথায় প্রকাশ\n- বাগ্ধারা"
+ }
+]

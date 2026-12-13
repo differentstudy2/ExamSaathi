@@ -1,0 +1,32 @@
+[
+  {
+    "id": "class_6_wbbse_ben_gram_ch1",
+    "subjectId": "class_6_wbbse_ben_gram",
+    "chapterNumber": 1,
+    "title": "ব্যাকরণ",
+    "description": "ভাষাচর্চা বইয়ের ব্যাকরণ অংশ — বিসর্গসন্ধি, শব্দের গঠন, শব্দরূপ ও ধাতুরূপ থেকে শব্দযোগে বাক্যগঠন।",
+    "totalTopics": 5,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_6_wbbse",
+    "contentData": "",
+    "solutionData": ""
+  },
+  {
+    "id": "class_6_wbbse_ben_gram_ch2",
+    "subjectId": "class_6_wbbse_ben_gram",
+    "chapterNumber": 2,
+    "title": "নির্মিতি",
+    "description": "ভাষাচর্চা বইয়ের নির্মিতি অংশ — সমোচ্চারিত ভিন্নার্থক শব্দ, পদান্তর, পত্ররচনা, অনুচ্ছেদ রচনা, বোধ পরীক্ষণ ও দিনলিপি।",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_6_wbbse",
+    "contentData": "",
+    "solutionData": ""
+  }
+]

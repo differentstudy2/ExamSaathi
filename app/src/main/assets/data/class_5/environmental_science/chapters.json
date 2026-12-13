@@ -1,0 +1,41 @@
+[
+  {
+    "id": "class_5_env_ch1",
+    "subjectId": "class_5_wbbse_evsc",
+    "chapterNumber": 1,
+    "title": "প্রথম পর্ব",
+    "description": "আমাদের পরিবেশ: মানবদেহ থেকে ভৌতপরিবেশ: মাটি, জল ও জীববৈচিত্র্য",
+    "totalTopics": 2,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_env_ch2",
+    "subjectId": "class_5_wbbse_evsc",
+    "chapterNumber": 2,
+    "title": "দ্বিতীয় পর্ব",
+    "description": "আমাদের পরিবেশ: পশ্চিমবঙ্গের সাধারণ পরিচিতি থেকে পরিবেশ ও উৎপাদন: কৃষি ও মৎস্য",
+    "totalTopics": 3,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  },
+  {
+    "id": "class_5_env_ch3",
+    "subjectId": "class_5_wbbse_evsc",
+    "chapterNumber": 3,
+    "title": "তৃতীয় পর্ব",
+    "description": "আমাদের পরিবেশ: পরিবেশ ও বনভূমি থেকে মানবাধিকার ও মূল্যবোধ",
+    "totalTopics": 6,
+    "completedTopics": 0,
+    "bossUnlocked": true,
+    "bossCompleted": false,
+    "masteryPercentage": 0,
+    "classId": "class_5_wbbse"
+  }
+]

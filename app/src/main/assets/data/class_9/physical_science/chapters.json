@@ -1,0 +1,93 @@
+[
+ {
+  "id": "c9_ps_ch1",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 1,
+  "title": "পরিমাপ",
+  "description": "পরিমাপ",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch2",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 2,
+  "title": "বল ও গতি",
+  "description": "বল ও গতি",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch3",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 3,
+  "title": "পদার্থ: গঠন ও ধর্ম",
+  "description": "পদার্থ: গঠন ও ধর্ম",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch4",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 4,
+  "title": "পদার্থ: পরমাণুর গঠন, ভৌত ও রাসায়নিক ধর্ম",
+  "description": "পরমাণুর গঠন, মোলের ধারণা, দ্রবণ, অ্যাসিড, ক্ষারক ও লবণ, মিশ্রণের উপাদান পৃথকীকরণ, জল",
+  "totalTopics": 6,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch5",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 5,
+  "title": "কার্য, ক্ষমতা ও শক্তি",
+  "description": "কার্য, ক্ষমতা ও শক্তি",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch6",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 6,
+  "title": "তাপ",
+  "description": "তাপ",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ },
+ {
+  "id": "c9_ps_ch7",
+  "subjectId": "class_9_wbbse_phy_sci",
+  "chapterNumber": 7,
+  "title": "শব্দ",
+  "description": "শব্দ",
+  "totalTopics": 1,
+  "completedTopics": 0,
+  "bossUnlocked": true,
+  "bossCompleted": false,
+  "masteryPercentage": 0,
+  "classId": "class_9_wbbse"
+ }
+]
