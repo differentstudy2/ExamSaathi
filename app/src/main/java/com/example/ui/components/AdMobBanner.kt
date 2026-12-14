@@ -36,12 +36,14 @@ fun AdMobBanner(
     isBengali: Boolean = true,
     showAdLabel: Boolean = false
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isAdsSuppressed by AdMobManager.adsSuppressed.collectAsState()
+    val hasAgeBand = remember(context) { com.example.util.AgeGatePreferences.hasSelectedAgeBand(context) }
     var hasLoadFailed by remember { mutableStateOf(false) }
     var isAdLoaded by remember { mutableStateOf(false) }
 
-    // Hide banner cleanly if AdMob is suppressed or does not fill
-    if (isAdsSuppressed || hasLoadFailed) return
+    // Hide banner cleanly if AdMob is suppressed, age gate not completed, or ad does not fill
+    if (isAdsSuppressed || !hasAgeBand || hasLoadFailed) return
 
     val bannerView: @Composable () -> Unit = {
         Box(
@@ -52,8 +54,9 @@ fun AdMobBanner(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
-                factory = { context ->
-                    AdView(context).apply {
+                factory = { ctx ->
+                    AdMobManager.initialize(ctx)
+                    AdView(ctx).apply {
                         setAdSize(AdSize.BANNER)
                         this.adUnitId = adUnitId
                         adListener = object : AdListener() {

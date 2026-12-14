@@ -12,10 +12,11 @@
 4. [Architecture & Project Structure](#architecture--project-structure)
 5. [Firebase, Firestore & Security Rules](#firebase-firestore--security-rules)
 6. [Firebase 9-Feature Suite (Details, How It Works & Configuration Guide)](#firebase-9-feature-suite-details-how-it-works--configuration-guide)
-7. [Getting Started (Local Setup & Build)](#getting-started-local-setup--build)
-8. [Testing (Unit, Robolectric & Firestore Rules)](#testing-unit-robolectric--firestore-rules)
-9. [Permissions & Privacy Compliance](#permissions--privacy-compliance)
-10. [Troubleshooting](#troubleshooting)
+7. [বাংলায় ধাপে ধাপে সম্পূর্ণ Firebase সেটআপ গাইড (Step-by-Step Bengali Guide)](#বাংলায়-ধাপে-ধাপে-সম্পূর্ণ-firebase-সেটআপ-গাইড-step-by-step-bengali-guide)
+8. [Getting Started (Local Setup & Build)](#getting-started-local-setup--build)
+9. [Testing (Unit, Robolectric & Firestore Rules)](#testing-unit-robolectric--firestore-rules)
+10. [Permissions & Privacy Compliance](#permissions--privacy-compliance)
+11. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -232,7 +233,7 @@ ExamSaathi integrates **9 production Firebase modules** on top of core Auth, Fir
   - `app/src/main/java/com/example/notification/FcmTopicManager.kt`
   - `app/src/main/java/com/example/notification/MadhyamikFirebaseMessagingService.kt`
   - `app/src/main/java/com/example/MainActivity.kt` (reactive deep-link handling)
-  - `app/src/main/AndroidManifest.xml` (`firebase_messaging_auto_init_enabled = true`)
+  - `app/src/main/AndroidManifest.xml` (`firebase_messaging_auto_init_enabled = false`, enabled cleanly after notification permission is granted on physical devices)
 - **How It Works**:
   - Automatically retrieves and caches the FCM registration token, subscribes students to preference-based & class-specific topics, and syncs the token + topics to the signed-in user's Firestore device document (`FirestoreService.saveUserFcmToken`).
   - Automatically unsubscribes from the old class topic and subscribes to the new one when the student switches classes (`FcmTopicManager.syncClassTopic`).
@@ -422,6 +423,263 @@ firebase deploy --only firestore:rules,storage,database
 cd functions && npm install && cd ..
 firebase deploy --only functions
 ```
+
+---
+
+## বাংলায় ধাপে ধাপে সম্পূর্ণ Firebase সেটআপ গাইড (Step-by-Step Bengali Guide)
+
+ExamSaathi অ্যাপের ভেতরে সব ৯টি Firebase ফিচারের কোড ইতিমধ্যেই সম্পূর্ণভাবে যুক্ত করা আছে। এগুলো আপনার নিজের Firebase প্রজেক্টে লাইভ চালু করতে নিচের **ধাপ ০ থেকে ধাপ ১০** অনুসরণ করুন।
+
+---
+
+### ধাপ ০: প্রাথমিক প্রস্তুতি (Firebase CLI ও SHA-1 / SHA-256 যোগ করা)
+
+যেকোনো Firebase ফিচার চালু করার আগে এই প্রাথমিক কাজগুলো করে নিন:
+
+1. **Firebase Console খুলুন:** [https://console.firebase.google.com](https://console.firebase.google.com)-এ গিয়ে আপনার ExamSaathi প্রজেক্টটি সিলেক্ট করুন।
+2. **SHA-1 ও SHA-256 Fingerprint যোগ করুন** (Google Sign-In এবং App Check-এর জন্য অত্যন্ত জরুরি):
+   - আপনার কম্পিউটারের টার্মিনালে নিচের কমান্ড চালিয়ে Debug ও Release কী-স্টোরের SHA-1 এবং SHA-256 বের করুন:
+     ```bash
+     # Debug Keystore (ডেভেলপমেন্টের জন্য)
+     keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android
+
+     # Release Keystore (Play Store রিলিজের জন্য)
+     keytool -list -v -keystore my-upload-key.jks -alias upload
+     ```
+   - **Firebase Console → Project Settings (⚙️) → Your Apps → `com.examsaathi.app` → Add fingerprint**-এ ক্লিক করে Debug এবং Release—উভয় SHA-1 ও SHA-256 পেস্ট করে **Save** করুন।
+3. **Firebase CLI ইনস্টল ও লগইন করুন** (Rules ও Cloud Functions deploy করার জন্য):
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   ```
+4. **সঠিক প্রজেক্ট সিলেক্ট করুন:** প্রজেক্টের রুট ফোল্ডারে টার্মিনাল খুলে চালান:
+   ```bash
+   firebase use --add
+   ```
+   এবং তালিকা থেকে আপনার Firebase প্রজেক্টটি সিলেক্ট করুন।
+
+---
+
+### ধাপ ১: Firebase Remote Config সেটআপ (Home নোটিশ, পরীক্ষার কাউন্টডাউন ও AI ক্রেডিট)
+
+অ্যাপ Play Store-এ আপডেট না করেই হোম স্ক্রিনে জরুরি নোটিশ, পরীক্ষার কাউন্টডাউন এবং AI Doubt Solver-এর ফ্রি ক্রেডিট পরিবর্তন করতে পারবেন।
+
+1. **Firebase Console → Run / Engage → Remote Config**-এ যান এবং **Create configuration** (বা **Add parameter**) ক্লিক করুন।
+2. নিচের প্যারামিটারগুলো ঠিক একই বানানে যোগ করুন:
+
+| Parameter Name | Data Type | উদাহরণ মান (Value) | অ্যাপে কোথায় দেখবেন |
+| :--- | :--- | :--- | :--- |
+| `home_notice_enabled` | Boolean | `true` | Home Screen-এর উপরের Notice Banner চালু/বন্ধ করে |
+| `home_notice_title_bn` | String | `নতুন মাধ্যমিক মক টেস্ট লাইভ!` | বাংলা মোডে ব্যানারের শিরোনাম |
+| `home_notice_title_en` | String | `New Madhyamik Mock Test Live!` | ইংরেজি মোডে ব্যানারের শিরোনাম |
+| `home_notice_body_bn` | String | `আজই ফ্রি ফুল-সিলেবাস টেস্ট দিয়ে তোমার প্রস্তুতি যাচাই করো।` | বাংলা মোডে ব্যানারের বিবরণ |
+| `home_notice_body_en` | String | `Test your preparation today with the free full-syllabus mock.` | ইংরেজি মোডে ব্যানারের বিবরণ |
+| `exam_countdown_label_bn` | String | `মাধ্যমিক পরীক্ষা ২০২৭` | Home Screen-এ পরীক্ষার কাউন্টডাউন টাইটেল |
+| `exam_countdown_label_en` | String | `Madhyamik Exam 2027` | ইংরেজি মোডে কাউন্টডাউন টাইটেল |
+| `exam_countdown_date` | String | `2027-02-10` *(অবশ্যই `yyyy-MM-dd` ফরম্যাটে)* | স্বয়ংক্রিয়ভাবে আর কত দিন বাকি তা হিসাব করে দেখায় |
+| `daily_free_ai_credits` | Number | `15` | AI Doubt Solver-এ দৈনিক ফ্রি ক্রেডিট (`1–500`) |
+| `ad_reward_ai_credits` | Number | `3` | রিওয়ার্ডেড অ্যাড দেখলে কত ক্রেডিট পাবে (`1–50`) |
+| `ai_doubt_enabled` | Boolean | `true` | `false` করলে AI Doubt Solver মেইনটেন্যান্স মোডে যাবে |
+| `min_supported_version_code` | Number | `1` | ন্যূনতম অ্যাপ ভার্সন কন্ট্রোল |
+
+3. সব প্যারামিটার যোগ করার পর উপরের **Publish changes** বাটনে ক্লিক করুন।
+4. **অ্যাপে যাচাই:** অ্যাপের **Home Screen** খুলুন—লাইভ নোটিশ ব্যানার ও পরীক্ষার কাউন্টডাউন সাথে সাথে দেখা যাবে।
+
+---
+
+### ধাপ ২: Firebase Cloud Messaging (FCM — পুশ নোটিফিকেশন) সেটআপ
+
+ছাত্রছাত্রীদের ক্লাস অনুযায়ী পড়াশোনার রিমাইন্ডার, মক টেস্ট অ্যালার্ট ও বোর্ড নোটিশ পাঠাতে পারবেন।
+
+1. **Firebase Console → Project Settings → Cloud Messaging**-এ গিয়ে নিশ্চিত করুন **Firebase Cloud Messaging API (V1)** চালু (`Enabled`) আছে।
+2. **প্রথম টেস্ট নোটিফিকেশন পাঠান:**
+   - **Firebase Console → Engage / Run → Messaging → Create your first campaign → Firebase Notification messages** সিলেক্ট করুন।
+   - **Notification title:** যেমন `📚 আজকের পড়াশোনার সময় হয়ে গেছে!`
+   - **Notification text:** যেমন `১০ মিনিটের ডেইলি কুইজ দিয়ে তোমার স্ট্রিক ধরে রাখো।`
+   - **Target** ধাপে **Topic** সিলেক্ট করে নিচের যেকোনো একটি টপিক দিন:
+     - সব স্টুডেন্টের জন্য: `examsaathi_all`
+     - নির্দিষ্ট ক্লাসের জন্য: `examsaathi_class_10`, `examsaathi_class_9`, `examsaathi_class_8` ইত্যাদি
+     - ক্যাটাগরি অনুযায়ী: `daily_study_reminders`, `mock_test_alerts`, `exam_tips_bengali`, `streak_alerts`
+   - *(ঐচ্ছিক)* **Additional options → Custom data**-তে যোগ করুন:
+     - `type` = `board_notice` (বা `mock_test_alert`, `study_reminder`, `streak_alert`, `exam_tip`)
+     - `target_screen` = `mock` (বা `home`, `doubt_solver`, `leaderboard`, `challenge` — নোটিফিকেশনে ট্যাপ করলে সরাসরি সেই স্ক্রিনে যাবে)
+   - **Review → Publish** করুন।
+3. **অ্যাপে যাচাই:** নিজের **ফিজিক্যাল Android ফোনে** অ্যাপটি ওপেন করে Notification Permission **Allow** করুন। তারপর **Settings** স্ক্রিনে গিয়ে `Push Notifications Active (FCM)`, সাবস্ক্রাইবড ক্লাস টপিক এবং **Test** বাটন যাচাই করুন। *(মনে রাখবেন: এমুলেটরে Play Services সীমাবদ্ধতার কারণে FCM অটো-রেজিস্ট্রেশন বন্ধ রাখা হয়েছে যাতে `TOO_MANY_REGISTRATIONS` এরর না আসে।)*
+
+---
+
+### ধাপ ৩: Firebase Crashlytics (ক্র্যাশ রিপোর্টিং) সেটআপ
+
+অ্যাপের যেকোনো অপ্রত্যাশিত ক্র্যাশ বা নেটওয়ার্ক/AI এরর রিয়েল-টাইমে দেখতে পারবেন।
+
+1. **Firebase Console → Release & Monitor → Crashlytics**-এ যান এবং **Enable Crashlytics** বাটনে ক্লিক করুন।
+2. আলাদা কোনো কোড পরিবর্তনের দরকার নেই—অ্যাপের `build.gradle.kts` ও `proguard-rules.pro` ইতিমধ্যেই কনফিগার করা আছে।
+3. **অ্যাপ থেকে টেস্ট করুন:**
+   - আপনার অ্যাডমিন Google অ্যাকাউন্ট দিয়ে অ্যাপে লগইন করুন।
+   - **Settings** স্ক্রিনে যান এবং **Admin Diagnostic Test** বাটনে ট্যাপ করুন (এতে অ্যাপ ক্র্যাশ না করেই একটি নিরাপদ টেস্ট রিপোর্ট Crashlytics-এ পাঠাবে)।
+   - ২–৫ মিনিট পর **Firebase Console → Crashlytics → Non-fatals** ট্যাবে রিপোর্টটি দেখতে পাবেন।
+
+---
+
+### ধাপ ৪: Firebase Analytics (ইউজার অ্যানালিটিক্স) সেটআপ
+
+কোন ক্লাসের ছাত্রছাত্রী বেশি কুইজ দিচ্ছে, কোন বিষয়ে AI Doubt বেশি জিজ্ঞাসা হচ্ছে—সব রিপোর্ট পাবেন।
+
+1. **Firebase Console → Project Settings → Integrations → Google Analytics**-এ গিয়ে দেখুন আপনার প্রজেক্টটি Google Analytics (GA4)-এর সাথে যুক্ত আছে কি না (না থাকলে **Enable** করুন)।
+2. **Custom Definitions যোগ করুন** (চার্টে বিস্তারিত ডেটা দেখার জন্য):
+   - **Firebase Console → Analytics → Custom definitions → Create custom dimension**-এ গিয়ে নিচের Event Parameter-গুলো একে একে যোগ করুন:
+     - `student_class`
+     - `quiz_mode`
+     - `subject`
+     - `tutor_mode`
+     - `accuracy_pct`
+3. **লাইভ যাচাই:** ১৩+ (Age 13+) সিলেক্ট করে অ্যাপে কুইজ বা AI Doubt ব্যবহার করুন। ২৪ ঘণ্টার মধ্যে ড্যাশবোর্ডে ডেটা আসবে, অথবা সাথে সাথে দেখতে চাইলে ফোন USB-তে যুক্ত করে `adb shell setprop debug.firebase.analytics.app com.examsaathi.app` চালিয়ে **Analytics → DebugView**-এ লাইভ দেখতে পারবেন। *(Under-13 ইউজারদের জন্য Families Policy অনুযায়ী Analytics স্বয়ংক্রিয়ভাবে বন্ধ থাকে।)*
+
+---
+
+### ধাপ ৫: Cloud Storage for Firebase (প্রোফাইল ছবি ও স্টাডি ম্যাটেরিয়াল) সেটআপ
+
+ছাত্রছাত্রীদের প্রোফাইল অ্যাভাটার, AI ডাউট ইমেজ এবং অ্যাডমিনের PDF/Audio ফাইল ক্লাউডে সংরক্ষণ করতে এটি চালু করুন।
+
+1. **Firebase Console → Build → Storage**-এ যান এবং **Get started** ক্লিক করুন।
+2. **Start in production mode** সিলেক্ট করে **Next** দিন।
+3. লোকেশন হিসেবে **`asia-south1` (Mumbai)** সিলেক্ট করে **Done** করুন (পশ্চিমবঙ্গ ও ভারতের ইউজারদের জন্য সবচেয়ে দ্রুত)।
+4. **Security Rules বসান:**
+   - **Firebase Console → Storage → Rules** ট্যাবে যান।
+   - এই প্রজেক্টের রুট ফোল্ডারে থাকা `storage.rules` ফাইলের সম্পূর্ণ কোড কপি করে সেখানে পেস্ট করুন এবং **Publish** করুন *(অথবা ধাপ ১০-এর CLI কমান্ড দিয়ে deploy করুন)*।
+5. **অ্যাপে যাচাই:** অ্যাপে Google Sign-In করে **Profile → Edit Profile**-এ যান এবং একটি প্রোফাইল ছবি সিলেক্ট করে Save করুন। **Firebase Console → Storage → Files**-এ `users/{uid}/profile/avatar.jpg` ফাইলটি দেখা যাবে।
+
+---
+
+### ধাপ ৬: Firebase In-App Messaging (FIAM — অ্যাপের ভেতরের পপ-আপ ব্যানার) সেটআপ
+
+অ্যাপের ভেতরে উৎসবের অফার, নতুন মক টেস্ট ঘোষণা বা হাই-স্কোর অভিনন্দন ব্যানার দেখাতে এটি ব্যবহার করুন।
+
+1. **Google Cloud Console** ([console.cloud.google.com](https://console.cloud.google.com))-এ আপনার Firebase প্রজেক্ট সিলেক্ট করে **APIs & Services → Library** থেকে **Firebase In-App Messaging API** সার্চ করে **Enable** করুন।
+2. **Firebase Console → Engage / Run → Messaging → Create your first campaign → Firebase In-App messages** সিলেক্ট করুন।
+3. **Style & Content:** Modal, Card বা Top Banner বেছে নিন, বাংলায় টাইটেল ও মেসেজ লিখুন।
+   - বাটনে ডিপ-লিঙ্ক দিতে চাইলে **Button action URL**-এ লিখুন:
+     - মক টেস্টে পাঠাতে: `examsaathi://mock`
+     - AI Doubt Solver-এ পাঠাতে: `examsaathi://doubt_solver`
+     - Pro Pass স্ক্রিনে পাঠাতে: `examsaathi://pro`
+4. **Target:** অ্যাপ হিসেবে `com.examsaathi.app` সিলেক্ট করুন।
+5. **Scheduling → Event triggers**-এ নিচের যেকোনো একটি কাস্টম ইভেন্ট লিখুন:
+   - `home_opened` (হোম স্ক্রিন খুললে)
+   - `quiz_completed` (কুইজ শেষ করলে)
+   - `high_score_achieved` (হাই-স্কোর করলে)
+   - `mock_hub_opened` (মক হাব খুললে)
+   - `ai_doubt_opened` (AI Doubt Solver খুললে)
+6. **Review → Publish** করুন। *(নোট: পরীক্ষার সময় বা Under-13 ইউজারদের জন্য অ্যাপ স্বয়ংক্রিয়ভাবে পপ-আপ বন্ধ রাখে যাতে মনোযোগ নষ্ট না হয়।)*
+
+---
+
+### ধাপ ৭: Firebase Performance Monitoring সেটআপ
+
+অ্যাপ চালু হতে কত সময় লাগছে, AI উত্তর আসতে কত সেকেন্ড লাগছে এবং কুইজ লোড স্পিড মনিটর করতে পারবেন।
+
+1. **Firebase Console → Release & Monitor → Performance**-এ যান এবং **Get started** ক্লিক করুন।
+2. ১৩+ ইউজার হিসেবে ফোনে অ্যাপ ব্যবহার করুন (হোম স্ক্রিন, AI Doubt Solver, কুইজ ও প্রোফাইল ছবি আপলোড)।
+3. ১৫–৩০ মিনিট পর **Firebase Console → Performance → Custom traces** ট্যাবে নিচের ৪টি কাস্টম ট্রেস দেখতে পাবেন:
+   - `app_startup_init`
+   - `ai_doubt_stream_solution`
+   - `quiz_session_load`
+   - `storage_avatar_upload`
+
+---
+
+### ধাপ ৮: Cloud Functions for Firebase (v2 — `asia-south1`) সেটআপ ও Deploy
+
+সার্ভার-ভেরিফায়েড ডেইলি স্ট্রিক বোনাস (+২৫ কয়েন), রাত ৮টার অটোমেটিক স্টাডি রিমাইন্ডার, অ্যাডমিন ব্রডকাস্ট এবং Pro Pass ভেরিফিকেশনের জন্য Cloud Functions deploy করতে হবে।
+
+1. **Blaze Plan চালু করুন:** Firebase Console-এর নিচে বামদিকে **Spark** প্ল্যানে ক্লিক করে **Blaze (Pay-as-you-go)** প্ল্যানে আপগ্রেড করুন (Cloud Functions v2 এবং Cloud Scheduler-এর জন্য বাধ্যতামূলক; তবে প্রতি মাসে বড় ফ্রি কোটা পাওয়া যায়—চাইলে Budget Alert সেট করে নিতে পারেন)।
+2. `firebase.json` ফাইলে `"functions"` ব্লক যোগ করুন (ধাপ ১০-এ সম্পূর্ণ `firebase.json` দেওয়া আছে)।
+3. প্রজেক্টের রুট ফোল্ডারে টার্মিনাল খুলে ডিপেন্ডেন্সি ইনস্টল ও deploy করুন:
+   ```bash
+   cd functions
+   npm install
+   cd ..
+   firebase deploy --only functions
+   ```
+4. Deploy সফল হলে **Firebase Console → Build → Functions**-এ নিচের ৫টি ফাংশন `asia-south1` রিজিয়নে চালু দেখতে পাবেন:
+   - `sendAdminBroadcastNotification` (অ্যাডমিন ব্রডকাস্ট)
+   - `claimDailyStreakBonus` (প্রতিদিন IST অনুযায়ী +২৫ কয়েন বোনাস)
+   - `verifyProPassOrder` (Pro Pass অর্ডার ভেরিফিকেশন)
+   - `computeWeeklyLeaderboardRanks` (সাপ্তাহিক র‍্যাংক হিসাব)
+   - `sendScheduledStudyReminder` (প্রতিদিন রাত ৮টায় অটোমেটিক বাংলা রিমাইন্ডার)
+
+---
+
+### ধাপ ৯: Firebase Realtime Database (RTDB — লাইভ অনলাইন কাউন্ট, 1v1 Battle ও Study Squad) সেটআপ
+
+হোম স্ক্রিনে লাইভ অনলাইন স্টুডেন্ট কাউন্ট, ১ বনাম ১ কুইজ ব্যাটল এবং স্টাডি স্কোয়াডের লাইভ স্ট্যাটাস চালু করতে এটি সেট করুন।
+
+1. **Firebase Console → Build → Realtime Database**-এ যান এবং **Create Database** ক্লিক করুন।
+2. লোকেশন হিসেবে **`Singapore (asia-southeast1)`** সিলেক্ট করুন।
+3. **Start in locked mode** সিলেক্ট করে **Enable** করুন।
+4. **খুবই গুরুত্বপূর্ণ — নতুন `google-services.json` ডাউনলোড করুন:**
+   - **Firebase Console → Project Settings → Your Apps → `com.examsaathi.app`**-এ গিয়ে নতুন **`google-services.json`** ডাউনলোড করুন।
+   - পুরনো `app/google-services.json` ফাইলটিকে নতুন ফাইল দিয়ে রিপ্লেস করুন (নতুন ফাইলে `"firebase_url"` যুক্ত হয়ে আসবে, যা ছাড়া Realtime Database কানেক্ট হবে না)।
+5. **Security Rules বসান:**
+   - **Firebase Console → Realtime Database → Rules** ট্যাবে গিয়ে এই প্রজেক্টের `database.rules.json` ফাইলের কোড পেস্ট করে **Publish** করুন *(অথবা ধাপ ১০-এর CLI কমান্ড দিয়ে deploy করুন)*।
+6. **অ্যাপে যাচাই:** অ্যাপটি নতুন করে বিল্ড করে Google Sign-In করলে **Home Screen**-এ লাইভ অনলাইন কাউন্ট এবং **Challenge Arena / 1v1 Battle**-এ রিয়েল-টাইম রুম সিঙ্ক কাজ করবে।
+
+---
+
+### ধাপ ১০: একসাথে সব Rules ও Functions Deploy (`firebase.json` ও CLI কমান্ড)
+
+সবকিছু এক কমান্ডে deploy করতে আপনার প্রজেক্টের রুটের `firebase.json` ফাইলটি নিচের মতো আপডেট করুন:
+
+```json
+{
+  "firestore": [
+    {
+      "database": "ai-studio-android-examsaat-b162e44a-fcd1-4b96-b08c-211c07ed4468",
+      "rules": "firestore.rules"
+    }
+  ],
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default"
+    }
+  ],
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}
+```
+
+এরপর টার্মিনালে নিচের কমান্ডগুলো চালান:
+
+```bash
+# ১) Firestore, Storage এবং Realtime Database-এর Security Rules একসাথে deploy করুন
+firebase deploy --only firestore:rules,storage,database
+
+# ২) Cloud Functions deploy করুন (Blaze প্ল্যান প্রয়োজন)
+cd functions && npm install && cd ..
+firebase deploy --only functions
+```
+
+#### ফাইনাল সেটআপ চেকলিস্ট (সব ঠিকঠাক আছে কি না দেখে নিন):
+- [ ] Debug ও Release SHA-1 / SHA-256 Firebase Console-এ যোগ করা হয়েছে এবং নতুন `app/google-services.json` বসানো হয়েছে।
+- [ ] Remote Config প্যারামিটার যোগ করে **Publish changes** করা হয়েছে।
+- [ ] Storage (`asia-south1`) চালু করে `storage.rules` deploy করা হয়েছে।
+- [ ] Realtime Database (`asia-southeast1`) চালু করে `database.rules.json` deploy এবং `firebase_url` সহ নতুন `google-services.json` বসানো হয়েছে।
+- [ ] Crashlytics, Analytics, Performance Monitoring এবং In-App Messaging API চালু করা হয়েছে।
+- [ ] Blaze প্ল্যানে `firebase deploy --only functions` সফলভাবে শেষ হয়েছে।
+- [ ] ফিজিক্যাল ফোনে Release বিল্ড ইনস্টল করে Google Sign-In, Notification, Avatar Upload এবং Remote Notice টেস্ট করা হয়েছে।
 
 ---
 

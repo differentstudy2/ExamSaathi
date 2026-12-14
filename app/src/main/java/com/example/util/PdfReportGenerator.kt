@@ -177,4 +177,182 @@ object PdfReportGenerator {
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
+
+    fun generateWeeklyParentReportPdf(
+        context: Context,
+        profile: StudentProfile,
+        subjects: List<SubjectItem>,
+        weeklyStudyMinutes: Int,
+        strongestSubjectName: String,
+        weakestSubjectName: String,
+        isBengali: Boolean
+    ): File? {
+        val pdfDocument = PdfDocument()
+        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+        val page = pdfDocument.startPage(pageInfo)
+        val canvas: Canvas = page.canvas
+
+        val headerBg = Paint().apply {
+            color = android.graphics.Color.parseColor("#282282")
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        val whiteTitle = Paint().apply {
+            color = android.graphics.Color.WHITE
+            textSize = 20f
+            isFakeBoldText = true
+            isAntiAlias = true
+        }
+        val whiteSub = Paint().apply {
+            color = android.graphics.Color.parseColor("#E0E7FF")
+            textSize = 11.5f
+            isAntiAlias = true
+        }
+        val sectionPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#1E1B4B")
+            textSize = 15f
+            isFakeBoldText = true
+            isAntiAlias = true
+        }
+        val bodyPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#1F2937")
+            textSize = 13f
+            isAntiAlias = true
+        }
+        val mutedPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#6B7280")
+            textSize = 11f
+            isAntiAlias = true
+        }
+        val cardBg = Paint().apply {
+            color = android.graphics.Color.parseColor("#F3F4F6")
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        val barFill = Paint().apply {
+            color = android.graphics.Color.parseColor("#10B981")
+            style = Paint.Style.FILL
+            isAntiAlias = true
+        }
+        val accentFill = Paint().apply {
+            color = android.graphics.Color.parseColor("#4F46E5")
+            textSize = 15f
+            isFakeBoldText = true
+            isAntiAlias = true
+        }
+
+        val left = 36f
+        val width = 523f
+
+        // Header banner
+        canvas.drawRoundRect(left, 32f, left + width, 112f, 12f, 12f, headerBg)
+        canvas.drawText("ExamSaathi — Weekly Parent Progress Report", left + 18f, 64f, whiteTitle)
+        val dateStr = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+        canvas.drawText("Student: ${profile.name.ifBlank { "Student" }}  |  Target: ${profile.targetExam}  |  Date: $dateStr", left + 18f, 88f, whiteSub)
+
+        var y = 138f
+
+        // Weekly KPI Cards
+        val colW = width / 4f
+        val hoursText = if (weeklyStudyMinutes >= 60) "${weeklyStudyMinutes / 60}h ${weeklyStudyMinutes % 60}m" else "${weeklyStudyMinutes}m"
+        val kpis = listOf(
+            "Weekly Study" to hoursText,
+            "Accuracy" to "${profile.overallAccuracy}%",
+            "Daily Streak" to "${profile.currentStreak} Days",
+            "Readiness" to "${profile.examReadinessPercentage}%"
+        )
+        kpis.forEachIndexed { idx, (lbl, v) ->
+            val x = left + idx * colW + 4f
+            canvas.drawRoundRect(x, y, x + colW - 8f, y + 58f, 8f, 8f, cardBg)
+            canvas.drawText(v, x + 10f, y + 26f, accentFill)
+            canvas.drawText(lbl, x + 10f, y + 44f, mutedPaint)
+        }
+        y += 82f
+
+        // Insights Highlight Box
+        canvas.drawText("Weekly Highlights & Guidance", left, y, sectionPaint)
+        y += 14f
+        canvas.drawRoundRect(left, y, left + width, y + 72f, 10f, 10f, cardBg)
+        canvas.drawText("Strongest Subject: $strongestSubjectName", left + 14f, y + 24f, bodyPaint)
+        canvas.drawText("Needs Extra Revision: $weakestSubjectName", left + 14f, y + 44f, bodyPaint)
+        canvas.drawText("School / District: ${profile.school.ifBlank { "-" }} (${profile.district.ifBlank { "West Bengal" }})", left + 14f, y + 62f, mutedPaint)
+        y += 96f
+
+        // Subject Mastery Bars
+        canvas.drawText("Subject Mastery Overview", left, y, sectionPaint)
+        y += 22f
+        subjects.take(8).forEach { subject ->
+            canvas.drawText(subject.nameEnglish.ifBlank { subject.name }, left, y, bodyPaint)
+            canvas.drawText("${subject.masteryPercentage}%", left + 470f, y, sectionPaint)
+            canvas.drawRoundRect(left, y + 6f, left + 455f, y + 16f, 5f, 5f, cardBg)
+            val fillW = 455f * (subject.masteryPercentage.coerceIn(0, 100) / 100f)
+            canvas.drawRoundRect(left, y + 6f, left + fillW, y + 16f, 5f, 5f, barFill)
+            y += 34f
+        }
+
+        y += 18f
+        canvas.drawText("Generated by ExamSaathi App — Share with parents & teachers for weekly exam tracking.", left, y.coerceAtMost(810f), mutedPaint)
+
+        pdfDocument.finishPage(page)
+        val file = File(context.cacheDir, "ExamSaathi_Weekly_Parent_Report_${System.currentTimeMillis()}.pdf")
+        return try {
+            FileOutputStream(file).use { pdfDocument.writeTo(it) }
+            pdfDocument.close()
+            file
+        } catch (e: Exception) {
+            e.printStackTrace()
+            pdfDocument.close()
+            null
+        }
+    }
+
+    fun shareWeeklyTextSummary(
+        context: Context,
+        profile: StudentProfile,
+        weeklyStudyMinutes: Int,
+        strongestSubject: String,
+        weakestSubject: String,
+        isBengali: Boolean
+    ) {
+        val hoursText = if (weeklyStudyMinutes >= 60) {
+            "${weeklyStudyMinutes / 60}h ${weeklyStudyMinutes % 60}m"
+        } else {
+            "${weeklyStudyMinutes}m"
+        }
+        val text = if (isBengali) {
+            """
+            📊 ExamSaathi সাপ্তাহিক প্রোগ্রেস রিপোর্ট
+            শিক্ষার্থী: ${profile.name.ifBlank { "শিক্ষার্থী" }}
+            লক্ষ্য পরীক্ষা: ${profile.targetExam}
+            ⏱️ সাপ্তাহিক পড়াশোনা: $hoursText
+            🔥 বর্তমান স্ট্রিক: ${profile.currentStreak} দিন
+            🎯 সঠিকতার হার: ${profile.overallAccuracy}%
+            📈 পরীক্ষার প্রস্তুতি: ${profile.examReadinessPercentage}%
+            ⭐ সেরা বিষয়: $strongestSubject
+            📌 বেশি মনোযোগ প্রয়োজন: $weakestSubject
+            """.trimIndent()
+        } else {
+            """
+            📊 ExamSaathi Weekly Parent Progress Report
+            Student: ${profile.name.ifBlank { "Student" }}
+            Target Exam: ${profile.targetExam}
+            ⏱️ Weekly Study Time: $hoursText
+            🔥 Active Streak: ${profile.currentStreak} days
+            🎯 Overall Accuracy: ${profile.overallAccuracy}%
+            📈 Exam Readiness: ${profile.examReadinessPercentage}%
+            ⭐ Strongest Subject: $strongestSubject
+            📌 Focus Needed: $weakestSubject
+            """.trimIndent()
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(
+            sendIntent,
+            if (isBengali) "অভিভাবকের সাথে শেয়ার করুন" else "Share Weekly Report"
+        )
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    }
 }

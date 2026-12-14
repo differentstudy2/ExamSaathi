@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.CardMembership
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
@@ -63,6 +64,9 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -169,12 +173,17 @@ fun AppNavigationDrawerSheet(
             DrawerNavEntry(Icons.Filled.Description, "PDF নোটস", "PDF Notes", AppScreen.PDF_NOTES),
             DrawerNavEntry(Icons.Filled.Style, "ফ্ল্যাশকার্ড", "Flashcards", AppScreen.FLASHCARDS),
             DrawerNavEntry(Icons.Filled.Schedule, "স্টাডি প্ল্যানার", "Study Planner", AppScreen.STUDY_PLANNER),
-            DrawerNavEntry(Icons.Filled.AutoGraph, "দুর্বল অধ্যায়", "Weak Chapters", AppScreen.WEAKNESS_INSIGHT)
+            DrawerNavEntry(Icons.Filled.AutoGraph, "দুর্বল অধ্যায়", "Weak Chapters", AppScreen.WEAKNESS_INSIGHT),
+            DrawerNavEntry(Icons.Filled.Psychology, "ভুল প্রশ্ন ভল্ট", "Mistake Vault", AppScreen.MISTAKE_VAULT, "SRS", "SRS"),
+            DrawerNavEntry(Icons.Filled.Public, "ম্যাপ ও ফর্মুলা", "Maps & Formulas", AppScreen.MAP_FORMULA_VAULT),
+            DrawerNavEntry(Icons.Filled.EditNote, "রাইটিং AI ল্যাব", "Writing AI Lab", AppScreen.WRITING_LAB, "AI", "AI"),
+            DrawerNavEntry(Icons.Filled.Timer, "ফোকাস টাইমার", "Focus Room", AppScreen.FOCUS_TIMER)
         )
     }
 
     val extraToolEntries = remember {
         listOf(
+            DrawerNavEntry(Icons.Filled.Assessment, "অভিভাবক রিপোর্ট", "Parent Report", AppScreen.PARENT_REPORT, "PDF", "PDF"),
             DrawerNavEntry(Icons.Filled.Search, "PYQ এক্সপ্লোরার", "PYQ Explorer", AppScreen.PYQ_EXPLORER),
             DrawerNavEntry(Icons.Filled.AssignmentTurnedIn, "OMR প্র্যাকটিস", "OMR Practice", AppScreen.OMR_PRACTICE),
             DrawerNavEntry(Icons.AutoMirrored.Filled.MenuBook, "টপার গাইড", "Topper Guide", AppScreen.TOPPERS_GUIDE),

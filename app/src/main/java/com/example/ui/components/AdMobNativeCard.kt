@@ -38,9 +38,9 @@ fun AdMobNativeCard(
     modifier: Modifier = Modifier
 ) {
     val isAdsSuppressed by AdMobManager.adsSuppressed.collectAsState()
-    if (isAdsSuppressed) return
-
     val context = LocalContext.current
+    val hasAgeBand = remember(context) { com.example.util.AgeGatePreferences.hasSelectedAgeBand(context) }
+    if (isAdsSuppressed || !hasAgeBand) return
     var loadedNativeAd by remember { mutableStateOf<NativeAd?>(null) }
     var isAdReady by remember { mutableStateOf(false) }
 
@@ -63,6 +63,7 @@ fun AdMobNativeCard(
     DisposableEffect(context) {
         val targetContext = activity ?: context
         try {
+            AdMobManager.initialize(targetContext)
             val adLoader = AdLoader.Builder(targetContext, AdMobManager.NATIVE_ADVANCED_AD_UNIT)
                 .forNativeAd { nativeAd ->
                     loadedNativeAd?.destroy()

@@ -174,8 +174,10 @@ fun DeshExamApp(
     // Request notification permission for Android 13+ (API 33+)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        // Permission result handled
+    ) { granted ->
+        if (granted) {
+            com.example.notification.FcmTopicManager.requestTokenIfEligible(context)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -225,6 +227,25 @@ fun DeshExamApp(
             viewModel.handleNotificationRoute(initialNavigateTo, initialTargetTestId)
             onNotificationHandled()
         }
+    }
+
+    // Keep Android Home-Screen Widget synced with latest streak, daily goal & exam countdown
+    val remoteConfig by com.example.util.RemoteConfigManager.config.collectAsStateWithLifecycle()
+    LaunchedEffect(profile.currentStreak, profile.totalQuestionsAnswered, settings.dailyGoalQuestions, remoteConfig, isBengali) {
+        val daysLeft = remoteConfig.getDaysUntilExam()
+        val countdownLabel = if (daysLeft != null) {
+            if (isBengali) "${daysLeft} দিন বাকি" else "${daysLeft}d left"
+        } else {
+            profile.targetExam.take(18)
+        }
+        com.example.widget.ExamSaathiWidgetProvider.syncWidgetData(
+            context = context,
+            streakDays = profile.currentStreak,
+            answeredToday = profile.totalQuestionsAnswered % settings.dailyGoalQuestions.coerceAtLeast(1),
+            dailyGoal = settings.dailyGoalQuestions,
+            countdownText = countdownLabel,
+            isBengali = isBengali
+        )
     }
 
     var isVideoPlayerFullscreen by remember { mutableStateOf(false) }
@@ -280,7 +301,12 @@ fun DeshExamApp(
                 currentScreen != AppScreen.EDIT_PROFILE &&
                 currentScreen != AppScreen.ADMIN_PANEL &&
                 currentScreen != AppScreen.TOPIC_TEST_ZONE &&
-                currentScreen != AppScreen.DOUBT_SOLVER
+                currentScreen != AppScreen.DOUBT_SOLVER &&
+                currentScreen != AppScreen.MISTAKE_VAULT &&
+                currentScreen != AppScreen.MAP_FORMULA_VAULT &&
+                currentScreen != AppScreen.WRITING_LAB &&
+                currentScreen != AppScreen.FOCUS_TIMER &&
+                currentScreen != AppScreen.PARENT_REPORT
 
         val headerState = rememberScrollAwareHeaderState()
 
@@ -1066,6 +1092,49 @@ fun DeshExamApp(
                         districts = districts,
                         districtSchoolsMap = districtSchoolsMap,
                         isLoadingDistricts = isLoadingDistricts,
+                        onBack = { viewModel.goBack() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                AppScreen.MISTAKE_VAULT -> {
+                    MistakeVaultScreen(
+                        viewModel = viewModel,
+                        isBengali = isBengali,
+                        onBack = { viewModel.goBack() },
+                        onStartMistakeQuiz = { mode, subjectId, title ->
+                            viewModel.startAssessment(mode, subjectId, title)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                AppScreen.MAP_FORMULA_VAULT -> {
+                    MapFormulaVaultScreen(
+                        viewModel = viewModel,
+                        isBengali = isBengali,
+                        onBack = { viewModel.goBack() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                AppScreen.WRITING_LAB -> {
+                    WritingLabScreen(
+                        viewModel = viewModel,
+                        isBengali = isBengali,
+                        onBack = { viewModel.goBack() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                AppScreen.FOCUS_TIMER -> {
+                    FocusTimerScreen(
+                        viewModel = viewModel,
+                        isBengali = isBengali,
+                        onBack = { viewModel.goBack() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                AppScreen.PARENT_REPORT -> {
+                    ParentReportScreen(
+                        viewModel = viewModel,
+                        isBengali = isBengali,
                         onBack = { viewModel.goBack() },
                         modifier = Modifier.fillMaxSize()
                     )

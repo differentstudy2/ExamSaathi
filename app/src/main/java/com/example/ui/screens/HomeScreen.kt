@@ -49,6 +49,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
@@ -73,6 +74,7 @@ import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
@@ -1965,6 +1967,26 @@ private fun CategorizedStudyToolsSection(
                 screen = AppScreen.PDF_NOTES,
                 badgeBn = "নোটস", badgeEn = "Notes",
                 ctaBn = "পড়ুন", ctaEn = "Open"
+            ),
+            StudyToolItem(
+                labelBn = "ম্যাপ ও ফর্মুলা", labelEn = "Maps & Formulas",
+                subtitleBn = "ম্যাপ পয়েন্টিং ও সূত্র ভল্ট", subtitleEn = "Map pointing & cheat sheets",
+                icon = Icons.Filled.Public,
+                tint = Color(0xFF0284C7), secondaryTint = Color(0xFF38BDF8),
+                illustrationRes = R.drawable.img_subject_geography,
+                screen = AppScreen.MAP_FORMULA_VAULT,
+                badgeBn = "১০ নম্বর", badgeEn = "Board",
+                ctaBn = "প্র্যাকটিস", ctaEn = "Practice"
+            ),
+            StudyToolItem(
+                labelBn = "রাইটিং AI ল্যাব", labelEn = "Writing AI Lab",
+                subtitleBn = "রচনা, প্রতিবেদন ও চিঠি যাচাই", subtitleEn = "AI essay & report grading",
+                icon = Icons.Filled.EditNote,
+                tint = Color(0xFF0F766E), secondaryTint = Color(0xFF2DD4BF),
+                illustrationRes = R.drawable.img_subject_bengali,
+                screen = AppScreen.WRITING_LAB,
+                badgeBn = "AI পরীক্ষক", badgeEn = "AI Lab",
+                ctaBn = "লিখুন", ctaEn = "Write"
             )
         )
     }
@@ -2029,6 +2051,36 @@ private fun CategorizedStudyToolsSection(
                 illustrationRes = R.drawable.img_tool_trophy,
                 screen = AppScreen.CERTIFICATE,
                 badgeBn = "পুরস্কার", badgeEn = "Awards",
+                ctaBn = "দেখুন", ctaEn = "View"
+            ),
+            StudyToolItem(
+                labelBn = "ভুল প্রশ্ন ভল্ট", labelEn = "Mistake Vault",
+                subtitleBn = "স্পেসড রিপিটিশন রিভিশন", subtitleEn = "Smart SRS revision",
+                icon = Icons.Filled.Psychology,
+                tint = Color(0xFF7C3AED), secondaryTint = Color(0xFFA78BFA),
+                illustrationRes = R.drawable.img_tool_doubt,
+                screen = AppScreen.MISTAKE_VAULT,
+                badgeBn = "রিভিশন", badgeEn = "SRS",
+                ctaBn = "সংশোধন", ctaEn = "Review"
+            ),
+            StudyToolItem(
+                labelBn = "ফোকাস টাইমার", labelEn = "Focus Room",
+                subtitleBn = "পোমোডোরো পড়াশোনা ও XP", subtitleEn = "Pomodoro timer & XP",
+                icon = Icons.Filled.Timer,
+                tint = Color(0xFF4338CA), secondaryTint = Color(0xFF818CF8),
+                illustrationRes = R.drawable.img_tool_planner,
+                screen = AppScreen.FOCUS_TIMER,
+                badgeBn = "ফোকাস", badgeEn = "25m",
+                ctaBn = "শুরু করুন", ctaEn = "Start"
+            ),
+            StudyToolItem(
+                labelBn = "অভিভাবক রিপোর্ট", labelEn = "Parent Report",
+                subtitleBn = "সাপ্তাহিক PDF ও শেয়ার", subtitleEn = "Weekly PDF card",
+                icon = Icons.Filled.Assessment,
+                tint = Color(0xFF059669), secondaryTint = Color(0xFF34D399),
+                illustrationRes = R.drawable.img_tool_progress,
+                screen = AppScreen.PARENT_REPORT,
+                badgeBn = "রিপোর্ট", badgeEn = "PDF",
                 ctaBn = "দেখুন", ctaEn = "View"
             )
         )

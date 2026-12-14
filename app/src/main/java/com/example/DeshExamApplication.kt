@@ -7,6 +7,17 @@ import com.google.firebase.FirebaseApp
 
 class DeshExamApplication : Application() {
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        // Clear any stale persisted Firebase Messaging auto_init flag BEFORE FirebaseInitProvider
+        // runs so FirebaseInstanceId never starts unguarded background token/topic sync at launch.
+        try {
+            com.example.notification.FcmTopicManager.disableStaleAutoInitIfNeeded(base)
+        } catch (_: Throwable) {
+            // Safe fallback if SharedPreferences is unavailable (e.g., direct boot)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Log.i("DeshExamApplication", "Application onCreate started")
@@ -69,12 +80,13 @@ class DeshExamApplication : Application() {
             Log.e("DeshExamApplication", "Notification channels setup failed: ${e.message}", e)
         }
 
-        // Initialize Google Mobile Ads SDK safely and lazily
+        // Prepare age policy in memory only; Google Mobile Ads initializes lazily after the Age Gate
+        // when an ad-enabled screen or rewarded action requests it (avoids cold-start WebView init).
         try {
-            com.example.util.AdMobManager.initialize(this)
-            Log.i("DeshExamApplication", "AdMob initialized.")
+            com.example.util.AdMobManager.prepareAgePolicy(this)
+            Log.i("DeshExamApplication", "AdMob age policy prepared (deferred SDK init).")
         } catch (e: Throwable) {
-            Log.e("DeshExamApplication", "AdMob initialization failed: ${e.message}", e)
+            Log.e("DeshExamApplication", "AdMob age policy prep failed: ${e.message}", e)
         }
 
         Log.i("DeshExamApplication", "Application onCreate completed")

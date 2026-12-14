@@ -314,6 +314,92 @@ fun LeaderboardScreen(
                 )
             }
 
+            // 1.5 Quick 1-Tap Scope Switcher: Statewide | My District | My School
+            item {
+                val myDistrict = studentProfile.district.trim()
+                val mySchool = studentProfile.school.trim()
+                val activeScope = when {
+                    selectedSchool != null && selectedSchool == mySchool -> 2
+                    selectedDistrict != null && selectedSchool == null && selectedDistrict == myDistrict -> 1
+                    selectedDistrict == null && selectedSchool == null -> 0
+                    else -> -1
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val scopeItems = listOf(
+                        Triple(0, if (isBengali) "পশ্চিমবঙ্গ" else "Statewide", Icons.Default.Public),
+                        Triple(1, if (isBengali) "আমার জেলা" else "My District", Icons.Default.LocationCity),
+                        Triple(2, if (isBengali) "আমার স্কুল" else "My School", Icons.Default.School)
+                    )
+                    scopeItems.forEach { (idx, label, icon) ->
+                        val isSelected = activeScope == idx
+                        Surface(
+                            onClick = {
+                                when (idx) {
+                                    0 -> {
+                                        selectedDistrict = null
+                                        selectedSchool = null
+                                    }
+                                    1 -> {
+                                        if (myDistrict.isNotBlank()) {
+                                            selectedDistrict = myDistrict
+                                            selectedSchool = null
+                                        } else {
+                                            showProfileLocationSetup = true
+                                        }
+                                    }
+                                    2 -> {
+                                        if (mySchool.isNotBlank()) {
+                                            selectedDistrict = myDistrict.ifBlank { null }
+                                            selectedSchool = mySchool
+                                        } else {
+                                            showProfileLocationSetup = true
+                                        }
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) PrimaryIndigo else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) PrimaryIndigo else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .testTag("leaderboard_scope_btn_$idx")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color.White else PrimaryIndigo,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                    ),
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2. Subject Picker Chips (only in SUBJECT_MOCKS tab)
             if (selectedTab == LeaderboardMainTab.SUBJECT_MOCKS && subjects.isNotEmpty()) {
                 item {

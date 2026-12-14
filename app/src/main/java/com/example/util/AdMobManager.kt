@@ -60,20 +60,23 @@ object AdMobManager {
     fun isChildDirected(): Boolean = isChildDirectedUser
 
     /**
-     * Applies Google Play Families Policy configuration based on the locally stored age band.
-     * - Under 13 (or unset): child-directed treatment TRUE, MAX_AD_CONTENT_RATING_G, NPA=1, App Open ads disabled.
-     * - 13+: standard age-appropriate ads, App Open ads enabled.
+     * Reads the persisted age band in memory during Application.onCreate without invoking
+     * MobileAds SDK initialization or Chromium WebView startup.
      */
-    fun applyAgePolicy(context: Context, ageBand: UserAgeBand) {
-        val childDirected = ageBand != UserAgeBand.AGE_13_PLUS
-        isChildDirectedUser = childDirected
+    fun prepareAgePolicy(context: Context) {
         appContext = context.applicationContext
+        val storedAgeBand = AgeGatePreferences.getAgeBand(context.applicationContext)
+        val childDirected = storedAgeBand != UserAgeBand.AGE_13_PLUS
+        isChildDirectedUser = childDirected
         if (childDirected) {
             appOpenAd = null
         }
+    }
+
+    private fun applySdkRequestConfiguration() {
         try {
             val configBuilder = RequestConfiguration.Builder()
-            if (childDirected) {
+            if (isChildDirectedUser) {
                 configBuilder
                     .setTagForChildDirectedTreatment(RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE)
                     .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
@@ -85,6 +88,23 @@ object AdMobManager {
             MobileAds.setRequestConfiguration(configBuilder.build())
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to update AdMob RequestConfiguration: ${e.message}")
+        }
+    }
+
+    /**
+     * Applies Google Play Families Policy configuration based on the locally stored age band.
+     * - Under 13 (or unset): child-directed treatment TRUE, MAX_AD_CONTENT_RATING_G, NPA=1, App Open ads disabled.
+     * - 13+: standard age-appropriate ads, App Open ads enabled.
+     */
+    fun applyAgePolicy(context: Context, ageBand: UserAgeBand) {
+        val childDirected = ageBand != UserAgeBand.AGE_13_PLUS
+        isChildDirectedUser = childDirected
+        appContext = context.applicationContext
+        if (childDirected) {
+            appOpenAd = null
+        }
+        if (isInitialized) {
+            applySdkRequestConfiguration()
         }
     }
 
@@ -161,6 +181,9 @@ object AdMobManager {
     private var isLoadingRewarded = false
     private var isLoadingRewardedInterstitial = false
 
+    @Volatile
+    private var isInitializing = false
+
     fun initialize(context: Context) {
         val isUnitTest = try {
             Class.forName("org.robolectric.Robolectric") != null
@@ -171,22 +194,32 @@ object AdMobManager {
             Log.i(TAG, "Unit test environment detected (Robolectric). Skipping AdMob background initialization.")
             return
         }
-        appContext = context.applicationContext
-        val storedAgeBand = AgeGatePreferences.getAgeBand(context.applicationContext)
-        applyAgePolicy(context.applicationContext, storedAgeBand)
-        if (!isInitialized) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        val storedAgeBand = AgeGatePreferences.getAgeBand(appCtx)
+        isChildDirectedUser = storedAgeBand != UserAgeBand.AGE_13_PLUS
+        if (_adsSuppressed.value || !AgeGatePreferences.hasSelectedAgeBand(appCtx)) {
+            return
+        }
+        if (!isInitialized && !isInitializing) {
+            isInitializing = true
             try {
-                MobileAds.initialize(context.applicationContext) { initializationStatus ->
+                applySdkRequestConfiguration()
+                MobileAds.initialize(appCtx) { initializationStatus ->
                     isInitialized = true
+                    isInitializing = false
                     Log.d(TAG, "AdMob SDK Initialized (childDirected=$isChildDirectedUser): $initializationStatus")
-                    loadInterstitialAd()
-                    loadRewardedAd()
-                    loadRewardedInterstitialAd()
-                    if (!isChildDirectedUser) {
-                        loadAppOpenAd()
+                    if (!_adsSuppressed.value) {
+                        loadInterstitialAd(appCtx)
+                        loadRewardedAd(appCtx)
+                        loadRewardedInterstitialAd(appCtx)
+                        if (!isChildDirectedUser) {
+                            loadAppOpenAd(appCtx)
+                        }
                     }
                 }
             } catch (e: Throwable) {
+                isInitializing = false
                 Log.e(TAG, "Failed to initialize AdMob SDK: ${e.message}")
             }
         }
@@ -194,12 +227,17 @@ object AdMobManager {
 
     // --- App Open Ad (Disabled for users under 13 / child-directed mode) ---
     fun loadAppOpenAd(context: Context? = null) {
-        if (isChildDirectedUser) {
+        if (isChildDirectedUser || _adsSuppressed.value) {
             appOpenAd = null
             return
         }
         val ctx = context?.applicationContext ?: appContext ?: return
         if (appContext == null) appContext = ctx
+        if (!AgeGatePreferences.hasSelectedAgeBand(ctx)) return
+        if (!isInitialized) {
+            initialize(ctx)
+            return
+        }
         if (appOpenAd != null || isLoadingAppOpen) return
         isLoadingAppOpen = true
         try {
@@ -271,8 +309,14 @@ object AdMobManager {
 
     // --- Interstitial Ad ---
     fun loadInterstitialAd(context: Context? = null) {
+        if (_adsSuppressed.value) return
         val ctx = context?.applicationContext ?: appContext ?: return
         if (appContext == null) appContext = ctx
+        if (!AgeGatePreferences.hasSelectedAgeBand(ctx)) return
+        if (!isInitialized) {
+            initialize(ctx)
+            return
+        }
         if (interstitialAd != null || isLoadingInterstitial) return
         isLoadingInterstitial = true
         try {
@@ -347,6 +391,11 @@ object AdMobManager {
     fun loadRewardedAd(context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext ?: return
         if (appContext == null) appContext = ctx
+        if (!AgeGatePreferences.hasSelectedAgeBand(ctx)) return
+        if (!isInitialized) {
+            initialize(ctx)
+            return
+        }
         if (rewardedAd != null || isLoadingRewarded) return
         isLoadingRewarded = true
         try {
@@ -421,6 +470,11 @@ object AdMobManager {
     fun loadRewardedInterstitialAd(context: Context? = null) {
         val ctx = context?.applicationContext ?: appContext ?: return
         if (appContext == null) appContext = ctx
+        if (!AgeGatePreferences.hasSelectedAgeBand(ctx)) return
+        if (!isInitialized) {
+            initialize(ctx)
+            return
+        }
         if (rewardedInterstitialAd != null || isLoadingRewardedInterstitial) return
         isLoadingRewardedInterstitial = true
         try {

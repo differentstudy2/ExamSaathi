@@ -4,6 +4,8 @@ import android.util.Log
 import com.example.data.model.AssessmentResult
 import com.example.data.model.LeaderboardStudent
 import com.example.data.model.StudentProfile
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -27,6 +29,8 @@ class FirestoreService(
     private val context: android.content.Context? = null,
     firestoreOverride: FirebaseFirestore? = null
 ) {
+    private val hasFirestoreOverride: Boolean = firestoreOverride != null
+
     private val firestoreInstance: FirebaseFirestore? by lazy {
         firestoreOverride ?: try {
             val isUnitTest = try {
@@ -128,6 +132,27 @@ private fun logFirebaseSkippedOnce() {
         firebaseSkippedLogged = true
         Log.d(TAG, "Firebase is not configured (no google-services.json / blank Firestore database id); using local seeded data instead of Firestore")
     }
+}
+
+/**
+ * Verifies that the target user ID is a valid authenticated Firebase Auth UID
+ * matching the currently signed-in non-anonymous user before accessing user-owned
+ * Firestore documents (`/users/{uid}/...` or `/leaderboard/{uid}`).
+ * Guest mode uses local Room persistence only and skips cloud user-document calls.
+ */
+private fun canAccessUserDocument(targetUserId: String): Boolean {
+    if (targetUserId.isBlank() || targetUserId == "guest" || targetUserId == "guest_user") {
+        return false
+    }
+    if (hasFirestoreOverride) {
+        return true
+    }
+    val currentUser = try {
+        Firebase.auth.currentUser
+    } catch (_: Throwable) {
+        null
+    }
+    return currentUser != null && !currentUser.isAnonymous && currentUser.uid == targetUserId
 }
     companion object {
         private const val TAG = "FirestoreService"
@@ -1107,6 +1132,9 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success("")
         }
+        if (!canAccessUserDocument(attempt.userId)) {
+            return@withContext Result.success("")
+        }
         try {
             val docRef = if (attempt.id.isNotBlank()) {
                 firestore.collection(COLLECTION_USERS)
@@ -1164,6 +1192,9 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(emptyList())
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(emptyList())
+        }
         try {
             val snapshot = firestore.collection(COLLECTION_USERS)
                 .document(userId)
@@ -1189,6 +1220,9 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(Unit)
         }
+        if (!canAccessUserDocument(mastery.userId)) {
+            return@withContext Result.success(Unit)
+        }
         try {
             firestore.collection(COLLECTION_USERS)
                 .document(mastery.userId)
@@ -1206,6 +1240,9 @@ private fun logFirebaseSkippedOnce() {
     suspend fun getTopicMastery(userId: String, topicId: String): Result<FirestoreTopicMastery?> = withContext(Dispatchers.IO) {
         if (!isAvailable) {
             logFirebaseSkippedOnce()
+            return@withContext Result.success(null)
+        }
+        if (!canAccessUserDocument(userId)) {
             return@withContext Result.success(null)
         }
         try {
@@ -1232,10 +1269,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(Unit)
         }
+        if (!canAccessUserDocument(userId) || progress.videoId.isBlank()) {
+            return@withContext Result.success(Unit)
+        }
         try {
-            if (userId.isBlank() || progress.videoId.isBlank()) {
-                return@withContext Result.success(Unit)
-            }
             firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_VIDEO_PROGRESS)
@@ -1255,10 +1292,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(null)
         }
+        if (!canAccessUserDocument(userId) || videoId.isBlank()) {
+            return@withContext Result.success(null)
+        }
         try {
-            if (userId.isBlank() || videoId.isBlank()) {
-                return@withContext Result.success(null)
-            }
             val doc = firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_VIDEO_PROGRESS)
@@ -1278,10 +1315,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(emptyList())
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(emptyList())
+        }
         try {
-            if (userId.isBlank()) {
-                return@withContext Result.success(emptyList())
-            }
             val snapshot = firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_VIDEO_PROGRESS)
@@ -1304,8 +1341,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(Unit)
         }
+        if (!canAccessUserDocument(userId) || progress.chapterId.isBlank()) {
+            return@withContext Result.success(Unit)
+        }
         try {
-            if (userId.isBlank() || progress.chapterId.isBlank()) return@withContext Result.success(Unit)
             firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_CHAPTER_PROGRESS)
@@ -1325,8 +1364,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(emptyList())
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(emptyList())
+        }
         try {
-            if (userId.isBlank()) return@withContext Result.success(emptyList())
             val snapshot = firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_CHAPTER_PROGRESS)
@@ -1345,8 +1386,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(Unit)
         }
+        if (!canAccessUserDocument(userId) || progress.subjectId.isBlank()) {
+            return@withContext Result.success(Unit)
+        }
         try {
-            if (userId.isBlank() || progress.subjectId.isBlank()) return@withContext Result.success(Unit)
             firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_SUBJECT_PROGRESS)
@@ -1366,8 +1409,10 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(emptyList())
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(emptyList())
+        }
         try {
-            if (userId.isBlank()) return@withContext Result.success(emptyList())
             val snapshot = firestore.collection(COLLECTION_USERS)
                 .document(userId)
                 .collection(COLLECTION_SUBJECT_PROGRESS)
@@ -1390,7 +1435,11 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(Unit)
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(Unit)
+        }
         try {
+            // Omit server-controlled "isPro" so client updates satisfy firestore.rules validUserProfileUpdate.
             val userMap = hashMapOf(
                 "userId" to userId,
                 "name" to profile.name,
@@ -1413,7 +1462,6 @@ private fun logFirebaseSkippedOnce() {
                 "coins" to profile.coins,
                 "aiCredits" to profile.aiCredits,
                 "isStreakRepaired" to profile.isStreakRepaired,
-                "isPro" to profile.isPro,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
 
@@ -1444,6 +1492,9 @@ private fun logFirebaseSkippedOnce() {
             logFirebaseSkippedOnce()
             return@withContext Result.success(null)
         }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success(null)
+        }
         try {
             val doc = firestore.collection(COLLECTION_USERS).document(userId).get().await()
             if (doc.exists()) {
@@ -1465,6 +1516,9 @@ private fun logFirebaseSkippedOnce() {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         if (!isAvailable) {
             logFirebaseSkippedOnce()
+            return@withContext Result.success(Unit)
+        }
+        if (!canAccessUserDocument(userId)) {
             return@withContext Result.success(Unit)
         }
         try {
@@ -1500,6 +1554,9 @@ private fun logFirebaseSkippedOnce() {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         if (!isAvailable) {
             logFirebaseSkippedOnce()
+            return@withContext Result.success(Unit)
+        }
+        if (!canAccessUserDocument(userId)) {
             return@withContext Result.success(Unit)
         }
         try {
@@ -1608,10 +1665,13 @@ private fun logFirebaseSkippedOnce() {
      * Backward-compatible bridge for saving AssessmentResult directly to Firestore.
      */
     suspend fun saveTestResult(userId: String, result: AssessmentResult): Result<String> = withContext(Dispatchers.IO) {
-    if (!isAvailable) {
-        logFirebaseSkippedOnce()
-        return@withContext Result.success("")
-    }
+        if (!isAvailable) {
+            logFirebaseSkippedOnce()
+            return@withContext Result.success("")
+        }
+        if (!canAccessUserDocument(userId)) {
+            return@withContext Result.success("")
+        }
     val attempt = FirestoreTestAttempt(
             userId = userId,
             testId = "assessment_${System.currentTimeMillis()}",
@@ -1974,7 +2034,7 @@ private fun logFirebaseSkippedOnce() {
         classId: String,
         subscribedTopics: List<String>
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        if (userId.isBlank() || fcmToken.isBlank() || !isAvailable) {
+        if (fcmToken.isBlank() || !isAvailable || !canAccessUserDocument(userId)) {
             return@withContext Result.success(Unit)
         }
         try {
@@ -2002,7 +2062,7 @@ private fun logFirebaseSkippedOnce() {
      * Deletes all cloud data owned by [uid] for Google Play Account Deletion Policy compliance.
      */
     suspend fun deleteUserAccountData(uid: String): Result<Unit> = withContext(Dispatchers.IO) {
-        if (uid.isBlank() || !isAvailable) {
+        if (!isAvailable || !canAccessUserDocument(uid)) {
             return@withContext Result.success(Unit)
         }
         try {

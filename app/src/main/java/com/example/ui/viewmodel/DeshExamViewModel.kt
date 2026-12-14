@@ -73,7 +73,12 @@ enum class AppScreen {
     TOPIC_TEST_ZONE,
     WEAKNESS_INSIGHT,
     ALL_SUBJECTS,
-    PRO_UPGRADE
+    PRO_UPGRADE,
+    MISTAKE_VAULT,
+    MAP_FORMULA_VAULT,
+    WRITING_LAB,
+    FOCUS_TIMER,
+    PARENT_REPORT
 }
 
 data class AppSettings(
@@ -1275,7 +1280,7 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshFcmRegistration() {
         val appContext = getApplication<Application>()
-        FcmTopicManager.fetchFcmToken(appContext) { token ->
+        FcmTopicManager.fetchFcmToken(appContext, userInitiated = true) { token ->
             val currentUser = authRepository.currentUserState
             if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
                 syncFcmTokenToCloud(currentUser.uid, token)

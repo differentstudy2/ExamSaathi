@@ -1,8 +1,13 @@
 package com.example.notification
 
+import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
@@ -14,9 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 object FcmTopicManager {
     private const val TAG = "FcmTopicManager"
     private const val PREFS_NAME = "fcm_prefs"
+    private const val FCM_SDK_PREFS_NAME = "com.google.firebase.messaging"
+    private const val FCM_SDK_AUTO_INIT_KEY = "auto_init"
     private const val KEY_FCM_TOKEN = "fcm_registration_token"
     private const val KEY_SUBSCRIBED_TOPICS = "subscribed_topics"
     private const val KEY_ACTIVE_CLASS_TOPIC = "active_class_topic"
+    private const val KEY_HARD_FAILURE_UNTIL = "fcm_hard_failure_until_ms"
+    private const val HARD_FAILURE_COOLDOWN_MS = 24L * 60L * 60L * 1000L
 
     const val TOPIC_ALL_STUDENTS = "examsaathi_all"
     const val TOPIC_DAILY_STUDY_REMINDERS = "daily_study_reminders"
@@ -40,30 +49,128 @@ object FcmTopicManager {
     @Volatile
     private var initialized = false
 
+    private val registrationHardFailed = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun getPrefs(context: Context): SharedPreferences {
-        return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun isHardRegistrationFailure(error: Throwable?): Boolean {
+        val msg = error?.message.orEmpty()
+        return msg.contains("TOO_MANY_REGISTRATIONS", ignoreCase = true) ||
+            msg.contains("AUTHENTICATION_FAILED", ignoreCase = true) ||
+            msg.contains("INVALID_SENDER", ignoreCase = true) ||
+            msg.contains("MISSING_INSTANCEID_SERVICE", ignoreCase = true)
+    }
+
+    private fun isEmulatorDevice(): Boolean {
+        val fingerprint = Build.FINGERPRINT.orEmpty().lowercase()
+        val model = Build.MODEL.orEmpty().lowercase()
+        val hardware = Build.HARDWARE.orEmpty().lowercase()
+        val product = Build.PRODUCT.orEmpty().lowercase()
+        val manufacturer = Build.MANUFACTURER.orEmpty().lowercase()
+        val brand = Build.BRAND.orEmpty().lowercase()
+        val device = Build.DEVICE.orEmpty().lowercase()
+        return fingerprint.startsWith("generic") ||
+            fingerprint.startsWith("unknown") ||
+            fingerprint.contains("emulator") ||
+            model.contains("google_sdk") ||
+            model.contains("emulator") ||
+            model.contains("android sdk built for") ||
+            hardware.contains("goldfish") ||
+            hardware.contains("ranchu") ||
+            hardware.contains("cutf_cvm") ||
+            product.contains("sdk") ||
+            product.contains("emulator") ||
+            product.contains("simulator") ||
+            manufacturer.contains("genymotion") ||
+            (brand.startsWith("generic") && device.startsWith("generic"))
+    }
+
+    private fun hasNotificationPermission(context: Context): Boolean {
+        val appContext = context.applicationContext ?: context
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            runCatching { NotificationManagerCompat.from(appContext).areNotificationsEnabled() }
+                .getOrDefault(true)
+        }
+    }
+
+    private fun isInHardFailureCooldown(context: Context): Boolean {
+        if (registrationHardFailed.get()) return true
+        val blockedUntil = runCatching {
+            getPrefs(context).getLong(KEY_HARD_FAILURE_UNTIL, 0L)
+        }.getOrDefault(0L)
+        if (blockedUntil > System.currentTimeMillis()) {
+            registrationHardFailed.set(true)
+            return true
+        }
+        return false
+    }
+
+    private fun recordHardFailure(context: Context) {
+        registrationHardFailed.set(true)
+        _isConnectedFlow.value = false
+        val appContext = context.applicationContext ?: context
+        runCatching {
+            getPrefs(appContext).edit {
+                putLong(KEY_HARD_FAILURE_UNTIL, System.currentTimeMillis() + HARD_FAILURE_COOLDOWN_MS)
+            }
+        }
+        runCatching {
+            appContext.getSharedPreferences(FCM_SDK_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit { putBoolean(FCM_SDK_AUTO_INIT_KEY, false) }
+        }
+        runCatching { Firebase.messaging.isAutoInitEnabled = false }
     }
 
     /**
-     * Initializes Firebase Cloud Messaging, enables auto-init, restores cached state,
-     * and retrieves the active registration token.
+     * Called from Application.attachBaseContext BEFORE FirebaseInitProvider runs.
+     * Ensures any previously persisted `auto_init = true` flag inside Firebase Messaging's
+     * SharedPreferences does not override AndroidManifest's `firebase_messaging_auto_init_enabled=false`.
+     */
+    fun disableStaleAutoInitIfNeeded(context: Context) {
+        val hasValidToken = !getStoredToken(context).isNullOrBlank()
+        val blocked = isInHardFailureCooldown(context)
+        if (!hasValidToken || blocked || isEmulatorDevice()) {
+            runCatching {
+                context.getSharedPreferences(FCM_SDK_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit { putBoolean(FCM_SDK_AUTO_INIT_KEY, false) }
+            }
+        }
+    }
+
+    /**
+     * Restores cached FCM token and local topic preferences without triggering eager
+     * FirebaseInstanceId network registration on cold start.
      */
     fun initialize(context: Context) {
         val appContext = context.applicationContext
         restoreCachedState(appContext)
+        isInHardFailureCooldown(appContext)
         if (initialized) return
-        try {
-            if (FirebaseApp.getApps(appContext).isEmpty()) {
-                Log.d(TAG, "FirebaseApp not initialized; skipping FCM setup.")
-                return
-            }
-            val messaging = Firebase.messaging
-            messaging.isAutoInitEnabled = true
-            initialized = true
-            fetchFcmToken(appContext)
-        } catch (e: Throwable) {
-            Log.w(TAG, "FCM initialization failed: ${e.message}")
+        initialized = true
+    }
+
+    /**
+     * Requests an FCM token automatically on eligible physical devices once notification
+     * permission has been granted. Skips emulators and hard-failed devices so GMS never
+     * enters a TOO_MANY_REGISTRATIONS error loop.
+     */
+    fun requestTokenIfEligible(context: Context) {
+        val appContext = context.applicationContext
+        if (isEmulatorDevice() || isInHardFailureCooldown(appContext) || !hasNotificationPermission(appContext)) {
+            return
         }
+        if (!getStoredToken(appContext).isNullOrBlank()) {
+            restoreCachedState(appContext)
+            return
+        }
+        fetchFcmToken(appContext, userInitiated = false)
     }
 
     private fun restoreCachedState(context: Context) {
@@ -79,7 +186,11 @@ object FcmTopicManager {
     fun saveToken(context: Context, token: String) {
         if (token.isBlank() || token.startsWith("local_dev_token_")) return
         val appContext = context.applicationContext
-        getPrefs(appContext).edit { putString(KEY_FCM_TOKEN, token) }
+        registrationHardFailed.set(false)
+        getPrefs(appContext).edit {
+            putString(KEY_FCM_TOKEN, token)
+            remove(KEY_HARD_FAILURE_UNTIL)
+        }
         _tokenFlow.value = token
         _isConnectedFlow.value = true
         Log.d(TAG, "FCM registration token updated.")
@@ -109,14 +220,22 @@ object FcmTopicManager {
 
     /**
      * Fetches the current FCM registration token from Firebase and saves it locally.
+     * Automatically trips a persisted circuit breaker on TOO_MANY_REGISTRATIONS so Play Services isn't hammered.
      */
-    fun fetchFcmToken(context: Context, onTokenRetrieved: ((String) -> Unit)? = null) {
+    fun fetchFcmToken(
+        context: Context,
+        userInitiated: Boolean = false,
+        onTokenRetrieved: ((String) -> Unit)? = null
+    ) {
         val appContext = context.applicationContext
         getStoredToken(appContext)?.let { cached ->
             _tokenFlow.value = cached
             _isConnectedFlow.value = true
             onTokenRetrieved?.invoke(cached)
         }
+
+        if (isInHardFailureCooldown(appContext)) return
+        if (!userInitiated && (isEmulatorDevice() || !hasNotificationPermission(appContext))) return
 
         try {
             if (FirebaseApp.getApps(appContext).isEmpty()) return
@@ -125,11 +244,20 @@ object FcmTopicManager {
                     try {
                         if (task.isSuccessful && !task.result.isNullOrBlank()) {
                             val token = task.result
+                            if (!isEmulatorDevice()) {
+                                runCatching { Firebase.messaging.isAutoInitEnabled = true }
+                            }
                             saveToken(appContext, token)
                             onTokenRetrieved?.invoke(token)
                             Log.i(TAG, "FCM registration token retrieved successfully.")
                         } else {
-                            Log.w(TAG, "FCM token retrieval deferred: ${task.exception?.message}")
+                            val ex = task.exception
+                            if (isHardRegistrationFailure(ex)) {
+                                recordHardFailure(appContext)
+                                Log.w(TAG, "FCM paused due to device Play Services limit (${ex?.message}).")
+                            } else {
+                                Log.w(TAG, "FCM token retrieval deferred: ${ex?.message}")
+                            }
                         }
                     } catch (e: Throwable) {
                         Log.w(TAG, "FCM token callback warning: ${e.message}")
@@ -141,6 +269,7 @@ object FcmTopicManager {
     }
 
     private fun syncStoredTopicsToCloud(context: Context) {
+        if (isInHardFailureCooldown(context) || _tokenFlow.value.isBlank()) return
         try {
             if (FirebaseApp.getApps(context).isEmpty()) return
             val topics = getSubscribedTopics(context)
@@ -149,6 +278,9 @@ object FcmTopicManager {
                 if (isValidTopicName(topic)) {
                     messaging.subscribeToTopic(topic)
                         .addOnFailureListener { e ->
+                            if (isHardRegistrationFailure(e)) {
+                                recordHardFailure(context)
+                            }
                             Log.w(TAG, "Deferred topic sync failed for $topic: ${e.message}")
                         }
                 }
@@ -198,6 +330,12 @@ object FcmTopicManager {
         val appContext = context.applicationContext
         recordTopicSubscription(appContext, topic, isSubscribed = true)
 
+        // Only call cloud topic API when a valid FCM registration token is active
+        if (isInHardFailureCooldown(appContext) || _tokenFlow.value.isBlank()) {
+            onComplete?.invoke(false)
+            return
+        }
+
         try {
             if (FirebaseApp.getApps(appContext).isEmpty()) {
                 onComplete?.invoke(false)
@@ -209,6 +347,9 @@ object FcmTopicManager {
                         Log.i(TAG, "Subscribed to FCM topic: $topic")
                         onComplete?.invoke(true)
                     } else {
+                        if (isHardRegistrationFailure(task.exception)) {
+                            recordHardFailure(appContext)
+                        }
                         Log.w(TAG, "FCM topic subscribe failed for $topic: ${task.exception?.message}")
                         onComplete?.invoke(false)
                     }
@@ -227,6 +368,11 @@ object FcmTopicManager {
         val appContext = context.applicationContext
         recordTopicSubscription(appContext, topic, isSubscribed = false)
 
+        if (isInHardFailureCooldown(appContext) || _tokenFlow.value.isBlank()) {
+            onComplete?.invoke(false)
+            return
+        }
+
         try {
             if (FirebaseApp.getApps(appContext).isEmpty()) {
                 onComplete?.invoke(false)
@@ -238,6 +384,9 @@ object FcmTopicManager {
                         Log.i(TAG, "Unsubscribed from FCM topic: $topic")
                         onComplete?.invoke(true)
                     } else {
+                        if (isHardRegistrationFailure(task.exception)) {
+                            recordHardFailure(appContext)
+                        }
                         Log.w(TAG, "FCM topic unsubscribe failed for $topic: ${task.exception?.message}")
                         onComplete?.invoke(false)
                     }
