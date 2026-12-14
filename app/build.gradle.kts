@@ -52,7 +52,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       manifestPlaceholders["admobAppId"] = "ca-app-pub-2002844631471576~1374859376"
 
@@ -126,6 +127,13 @@ dependencies {
   implementation(libs.firebase.auth)
   implementation(libs.firebase.messaging)
   implementation(libs.firebase.crashlytics)
+  implementation(libs.firebase.config)
+  implementation(libs.firebase.analytics)
+  implementation(libs.firebase.storage)
+  implementation(libs.firebase.inappmessaging.display)
+  implementation(libs.firebase.perf)
+  implementation(libs.firebase.functions)
+  implementation(libs.firebase.database)
   implementation("com.patrykandpatrick.vico:compose-m3:2.0.0-alpha.26")
   implementation("com.patrykandpatrick.vico:core:2.0.0-alpha.26")
   implementation("com.google.android.gms:play-services-ads:23.6.0")

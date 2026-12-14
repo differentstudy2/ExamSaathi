@@ -1,0 +1,34 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "!newData.exists() || (newData.hasChildren(['online', 'classId', 'lastSeen']) && newData.child('online').isBoolean() && newData.child('classId').isString() && newData.child('classId').val().length <= 40)"
+      }
+    },
+    "battle_rooms": {
+      "$roomCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid || !data.child('guestUid').exists() || data.child('guestUid').val() === '')",
+        "scores": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 1000"
+          }
+        }
+      }
+    },
+    "squad_presence": {
+      "$squadId": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40)"
+        }
+      }
+    }
+  }
+}

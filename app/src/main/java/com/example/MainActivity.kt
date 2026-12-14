@@ -64,8 +64,13 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
-    private var pendingNavigateTo: String? = null
-    private var pendingTargetTestId: String? = null
+    private data class NotificationNavigationEvent(
+        val route: String,
+        val targetId: String? = null,
+        val timestamp: Long = System.currentTimeMillis()
+    )
+
+    private var pendingNotificationEvent by mutableStateOf<NotificationNavigationEvent?>(null)
 
     companion object {
         var lastAppOpenAdTime: Long = 0L
@@ -80,9 +85,12 @@ class MainActivity : ComponentActivity() {
         extractNotificationExtras(intent)
 
         setContent {
+            val event = pendingNotificationEvent
             DeshExamApp(
-                initialNavigateTo = pendingNavigateTo,
-                initialTargetTestId = pendingTargetTestId,
+                initialNavigateTo = event?.route,
+                initialTargetTestId = event?.targetId,
+                notificationEventKey = event?.timestamp ?: 0L,
+                onNotificationHandled = { pendingNotificationEvent = null }
             )
         }
     }
@@ -107,8 +115,18 @@ class MainActivity : ComponentActivity() {
 
     private fun extractNotificationExtras(intent: Intent?) {
         intent?.let {
-            pendingNavigateTo = it.getStringExtra(MadhyamikNotificationManager.EXTRA_NAVIGATE_TO)
-            pendingTargetTestId = it.getStringExtra(MadhyamikNotificationManager.EXTRA_TARGET_TEST_ID)
+            val route = it.getStringExtra(MadhyamikNotificationManager.EXTRA_NAVIGATE_TO)
+                ?: it.getStringExtra("target_screen")
+                ?: it.getStringExtra("screen")
+            val targetId = it.getStringExtra(MadhyamikNotificationManager.EXTRA_TARGET_TEST_ID)
+                ?: it.getStringExtra("target_id")
+                ?: it.getStringExtra("test_id")
+            if (!route.isNullOrBlank()) {
+                pendingNotificationEvent = NotificationNavigationEvent(
+                    route = route,
+                    targetId = targetId
+                )
+            }
         }
     }
 }
@@ -117,7 +135,9 @@ class MainActivity : ComponentActivity() {
 fun DeshExamApp(
     viewModel: DeshExamViewModel = viewModel(),
     initialNavigateTo: String? = null,
-    initialTargetTestId: String? = null
+    initialTargetTestId: String? = null,
+    notificationEventKey: Long = 0L,
+    onNotificationHandled: () -> Unit = {}
 ) {
     val settings by viewModel.appSettings.collectAsStateWithLifecycle()
     val currentScreen by viewModel.currentScreen.collectAsStateWithLifecycle()
@@ -194,13 +214,16 @@ fun DeshExamApp(
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
-
-            // Handle initial notification routing if launched from notification
-            initialNavigateTo?.let {
-                viewModel.handleNotificationRoute(it, initialTargetTestId)
-            }
         } catch (_: Throwable) {
             // Gracefully ignore permission launch issues
+        }
+    }
+
+    // Handle notification deep-link routing on both cold start and warm onNewIntent launches
+    LaunchedEffect(notificationEventKey, initialNavigateTo) {
+        if (!initialNavigateTo.isNullOrBlank()) {
+            viewModel.handleNotificationRoute(initialNavigateTo, initialTargetTestId)
+            onNotificationHandled()
         }
     }
 
@@ -370,8 +393,37 @@ fun DeshExamApp(
                     .fillMaxSize()
             ) {
                 val screenModifier = Modifier.fillMaxSize()
+                val primaryTabs = remember {
+                    setOf(
+                        AppScreen.HOME,
+                        AppScreen.MOCK,
+                        AppScreen.DOUBT_SOLVER,
+                        AppScreen.VIDEO_LESSON,
+                        AppScreen.LEADERBOARD
+                    )
+                }
 
-                when (currentScreen) {
+                AnimatedContent(
+                    targetState = currentScreen,
+                    transitionSpec = {
+                        val isTabSwitch = initialState in primaryTabs && targetState in primaryTabs
+                        val isStartupTransition = initialState == AppScreen.SPLASH || targetState == AppScreen.SPLASH
+                        if (isTabSwitch || isStartupTransition) {
+                            (fadeIn(animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.988f, animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)))
+                                .togetherWith(fadeOut(animationSpec = tween(durationMillis = 140)))
+                        } else {
+                            (fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                                slideInVertically(
+                                    initialOffsetY = { it / 28 },
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                                ))
+                                .togetherWith(fadeOut(animationSpec = tween(durationMillis = 150)))
+                        }
+                    },
+                    label = "screen_transition"
+                ) { targetScreen ->
+                when (targetScreen) {
                 AppScreen.SPLASH -> {
                     SplashScreen(
                         isBengali = isBengali,
@@ -598,7 +650,7 @@ fun DeshExamApp(
                         credits = aiCredits,
                         onConsumeCredit = { cost -> viewModel.consumeAiCredit(cost) },
                         onWatchAdForCredits = {
-                            viewModel.addAiCreditsFromAd(com.example.data.ai.AiCreditPolicy.AD_REWARD_CREDITS)
+                            viewModel.addAiCreditsFromAd(com.example.data.ai.AiCreditPolicy.currentAdRewardCredits())
                         },
                         onReportAiResponse = { question, answer, subject, reason ->
                             viewModel.reportAiResponse(question, answer, subject, reason)
@@ -1018,6 +1070,7 @@ fun DeshExamApp(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+            }
             }
 
             // Global persistent mini-player across the app when podcast is active

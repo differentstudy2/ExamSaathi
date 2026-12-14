@@ -16,6 +16,7 @@ import com.example.data.local.*
 import com.example.data.model.*
 import com.example.data.repository.DeshExamRepository
 import com.example.data.repository.PyqRepository
+import com.example.notification.FcmTopicManager
 import com.example.notification.MadhyamikNotificationManager
 import com.example.ui.screens.PyqQuestionItem
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +93,7 @@ data class AppSettings(
     val streakSaverAlertsEnabled: Boolean = true,
     val fontSizeScale: Float = 1.0f,
     val fcmToken: String = "",
-    val isFcmConnected: Boolean = true
+    val isFcmConnected: Boolean = false
 )
 
 data class AssessmentUiState(
@@ -173,6 +174,12 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
     val repository = DeshExamRepository(database.deshExamDao(), application)
     val authRepository = FirebaseAuthRepository(application.applicationContext)
     val firestoreService = FirestoreService(application)
+    val storageService = com.example.data.storage.FirebaseStorageService(application)
+    val cloudFunctionsService = com.example.data.cloud.CloudFunctionsService(application)
+    val realtimeDatabaseService = com.example.data.realtime.RealtimeDatabaseService(application)
+
+    private val _isUploadingProfilePhoto = MutableStateFlow(false)
+    val isUploadingProfilePhoto: StateFlow<Boolean> = _isUploadingProfilePhoto.asStateFlow()
 
     private val _weakTopics = MutableStateFlow<List<com.example.data.local.TopicMistakeCount>>(emptyList())
     val weakTopics: StateFlow<List<com.example.data.local.TopicMistakeCount>> = _weakTopics.asStateFlow()
@@ -522,9 +529,15 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
         val appCtx = getApplication<Application>()
         com.example.util.AgeGatePreferences.setAgeBand(appCtx, band)
         com.example.util.AdMobManager.applyAgePolicy(appCtx, band)
+        com.example.util.AnalyticsManager.applyAgePolicy(appCtx, band)
+        com.example.util.InAppMessagingManager.applyAgePolicy(appCtx, band)
+        com.example.util.PerformanceMonitor.applyAgePolicy(appCtx, band)
         _userAgeBand.value = band
 
         if (band == com.example.util.UserAgeBand.UNDER_13) {
+            authRepository.currentUserState?.uid?.let { uid ->
+                realtimeDatabaseService.clearUserPresence(uid)
+            }
             // Under-13 users enter Guest Mode directly — no account required
             _isGuestUser.value = true
             runCatching {
@@ -729,22 +742,126 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // Initialize theme
+        // Initialize theme and persisted notification preferences
         try {
             val savedDarkMode = prefs.getBoolean("pref_dark_mode", false)
-            _appSettings.value = _appSettings.value.copy(isDarkMode = savedDarkMode)
+            val savedStudyReminder = prefs.getBoolean("pref_study_reminder_enabled", true)
+            val savedReminderTime = prefs.getString("pref_study_reminder_time", "20:00") ?: "20:00"
+            val savedMockAlerts = prefs.getBoolean("pref_mock_test_alerts_enabled", true)
+            val savedExamTips = prefs.getBoolean("pref_exam_tips_alerts_enabled", true)
+            val savedStreakAlerts = prefs.getBoolean("pref_streak_saver_alerts_enabled", true)
+            _appSettings.value = _appSettings.value.copy(
+                isDarkMode = savedDarkMode,
+                studyReminderEnabled = savedStudyReminder,
+                studyReminderTime = savedReminderTime,
+                mockTestAlertsEnabled = savedMockAlerts,
+                examTipsAlertsEnabled = savedExamTips,
+                streakSaverAlertsEnabled = savedStreakAlerts
+            )
         } catch (_: Throwable) {}
 
-        // Notification channels
+        // Notification channels & Firebase Cloud Messaging topic sync
         try {
-            MadhyamikNotificationManager.createNotificationChannels(getApplication())
+            val appContext = getApplication<Application>()
+            MadhyamikNotificationManager.createNotificationChannels(appContext)
+            FcmTopicManager.initialize(appContext)
+            val initialSettings = _appSettings.value
+            FcmTopicManager.syncPreferencesWithTopics(
+                context = appContext,
+                studyRemindersEnabled = initialSettings.studyReminderEnabled,
+                mockTestAlertsEnabled = initialSettings.mockTestAlertsEnabled,
+                examTipsEnabled = initialSettings.examTipsAlertsEnabled,
+                streakAlertsEnabled = initialSettings.streakSaverAlertsEnabled,
+                activeClassId = prefs.getString("pref_last_class_id", null)
+            )
+            com.example.util.InAppMessagingManager.setDeepLinkHandler { route ->
+                viewModelScope.launch {
+                    handleNotificationRoute(route)
+                }
+            }
         } catch (_: Throwable) {}
+
+        // Observe live FCM registration token & connection status
+        viewModelScope.launch {
+            combine(
+                FcmTopicManager.tokenFlow,
+                FcmTopicManager.isConnectedFlow
+            ) { token, connected -> token to connected }
+                .distinctUntilChanged()
+                .collect { (token, connected) ->
+                    _appSettings.value = _appSettings.value.copy(
+                        fcmToken = token,
+                        isFcmConnected = connected
+                    )
+                    val currentUser = authRepository.currentUserState
+                    if (connected && token.isNotBlank() && currentUser != null && !currentUser.isAnonymous) {
+                        syncFcmTokenToCloud(currentUser.uid, token)
+                    }
+                }
+        }
+
+        // Automatically keep FCM class topic synced with student's active class
+        viewModelScope.launch {
+            studentProfile
+                .map { AcademicClassProvider.normalizeToWbbseClassId(it.classId) }
+                .filter { it.isNotBlank() }
+                .distinctUntilChanged()
+                .collect { activeClassId ->
+                    try {
+                        prefs.edit().putString("pref_last_class_id", activeClassId).apply()
+                        FcmTopicManager.syncClassTopic(getApplication(), activeClassId)
+                        com.example.util.CrashlyticsManager.updateAppContext(
+                            activeClassId = activeClassId,
+                            isBengali = _isBengali.value,
+                            isPro = studentProfile.value.isPro,
+                            isUnder13 = _userAgeBand.value == com.example.util.UserAgeBand.UNDER_13
+                        )
+                        com.example.util.AnalyticsManager.setUserProperties(
+                            classId = activeClassId,
+                            isBengali = _isBengali.value,
+                            isPro = studentProfile.value.isPro
+                        )
+                        val currentUser = authRepository.currentUserState
+                        val token = FcmTopicManager.tokenFlow.value
+                        if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                            syncFcmTokenToCloud(currentUser.uid, token, activeClassId)
+                        }
+                    } catch (_: Throwable) {}
+                }
+        }
+
+        // Observe live online student count from Firebase Realtime Database
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                realtimeDatabaseService.observeOnlineStudentsCount().collect { onlineCount ->
+                    if (onlineCount > 0) {
+                        _activeStudentsCount.value = onlineCount
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
 
         // Auth state listener with background credential check & smooth session restoration
         viewModelScope.launch {
             authRepository.authStateFlow.collect { user ->
                 if (user != null) {
                     _isGuestUser.value = user.isAnonymous
+                    val isUnder13 = _userAgeBand.value == com.example.util.UserAgeBand.UNDER_13
+                    com.example.util.CrashlyticsManager.updateAppContext(
+                        isGuest = user.isAnonymous,
+                        isUnder13 = isUnder13
+                    )
+                    com.example.util.CrashlyticsManager.setOpaqueUserId(
+                        uid = user.uid,
+                        isUnder13 = isUnder13,
+                        isAnonymous = user.isAnonymous
+                    )
+                    if (!user.isAnonymous && !isUnder13) {
+                        realtimeDatabaseService.setUserOnlinePresence(
+                            userId = user.uid,
+                            classId = AcademicClassProvider.normalizeToWbbseClassId(studentProfile.value.classId)
+                        )
+                    }
 
                     // Prevent redundant network loading and cloud re-sync on every emission / app resume
                     if (lastRestoredUid != user.uid) {
@@ -752,6 +869,10 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
                         loadUserVideoProgress()
                         if (!user.isAnonymous) {
                             restoreUserProgressFromCloud(user.uid)
+                            val token = FcmTopicManager.tokenFlow.value
+                            if (token.isNotBlank()) {
+                                syncFcmTokenToCloud(user.uid, token)
+                            }
                         }
                     }
 
@@ -948,13 +1069,17 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun handleNotificationRoute(route: String, targetId: String? = null) {
-        when (route.uppercase()) {
-            "DAILY_10", "DAILY_QUIZ" -> startAssessment(AssessmentMode.DAILY_10, targetId, null)
-            "MOCK_TEST" -> navigateTo(AppScreen.MOCK)
-            "BOSS_BATTLE" -> navigateTo(AppScreen.BATTLE)
+        when (route.trim().uppercase()) {
+            "DAILY_10", "DAILY_QUIZ", "CHALLENGE", "ASSESSMENT" -> startAssessment(AssessmentMode.DAILY_10, targetId, null)
+            "MOCK_TEST", "MOCK_TESTS", "MOCK" -> navigateTo(AppScreen.MOCK)
+            "BOSS_BATTLE", "BATTLE", "MULTIPLAYER_BATTLE" -> navigateTo(AppScreen.BATTLE)
+            "DOUBT", "AI_DOUBT", "DOUBT_SOLVER" -> navigateTo(AppScreen.DOUBT_SOLVER)
             "PDF_NOTES" -> navigateTo(AppScreen.PDF_NOTES)
-            "AUDIO_PODCASTS" -> navigateTo(AppScreen.AUDIO_PODCASTS)
-            "PYQ" -> navigateTo(AppScreen.PYQ_EXPLORER)
+            "AUDIO_PODCASTS", "PODCASTS" -> navigateTo(AppScreen.AUDIO_PODCASTS)
+            "PYQ", "PYQ_EXPLORER" -> navigateTo(AppScreen.PYQ_EXPLORER)
+            "PROFILE" -> navigateTo(AppScreen.PROFILE)
+            "SETTINGS" -> navigateTo(AppScreen.SETTINGS)
+            "PRO", "PRO_UPGRADE" -> navigateTo(AppScreen.PRO_UPGRADE)
             else -> navigateTo(AppScreen.HOME)
         }
     }
@@ -974,6 +1099,9 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
             _previousScreen.value = from
             _currentScreen.value = screen
             saveCurrentScreenState(screen)
+            com.example.util.CrashlyticsManager.setCurrentScreen(screen.name)
+            com.example.util.AnalyticsManager.logScreenView(screen.name)
+            com.example.util.InAppMessagingManager.onScreenChanged(screen.name)
         }
     }
 
@@ -1122,30 +1250,203 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
         _appSettings.value = _appSettings.value.copy(dailyGoalQuestions = goal)
     }
 
+    private fun syncFcmTokenToCloud(
+        userId: String,
+        token: String,
+        classIdOverride: String? = null
+    ) {
+        if (userId.isBlank() || token.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val classId = classIdOverride
+                    ?: AcademicClassProvider.normalizeToWbbseClassId(studentProfile.value.classId)
+                val topics = FcmTopicManager.getSubscribedTopics(getApplication()).toList()
+                firestoreService.saveUserFcmToken(
+                    userId = userId,
+                    fcmToken = token,
+                    classId = classId,
+                    subscribedTopics = topics
+                )
+            } catch (e: Throwable) {
+                Log.w("DeshExamViewModel", "Failed to sync FCM token to cloud: ${e.message}")
+            }
+        }
+    }
+
+    fun refreshFcmRegistration() {
+        val appContext = getApplication<Application>()
+        FcmTopicManager.fetchFcmToken(appContext) { token ->
+            val currentUser = authRepository.currentUserState
+            if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                syncFcmTokenToCloud(currentUser.uid, token)
+            }
+        }
+    }
+
     fun updateStudyReminder(enabled: Boolean, time: String) {
         _appSettings.value = _appSettings.value.copy(studyReminderEnabled = enabled, studyReminderTime = time)
+        try {
+            prefs.edit()
+                .putBoolean("pref_study_reminder_enabled", enabled)
+                .putString("pref_study_reminder_time", time)
+                .apply()
+            if (enabled) {
+                FcmTopicManager.subscribeToTopic(getApplication(), FcmTopicManager.TOPIC_DAILY_STUDY_REMINDERS)
+            } else {
+                FcmTopicManager.unsubscribeFromTopic(getApplication(), FcmTopicManager.TOPIC_DAILY_STUDY_REMINDERS)
+            }
+            val currentUser = authRepository.currentUserState
+            val token = FcmTopicManager.tokenFlow.value
+            if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                syncFcmTokenToCloud(currentUser.uid, token)
+            }
+        } catch (_: Throwable) {}
     }
 
     fun updateMockTestAlerts(enabled: Boolean) {
         _appSettings.value = _appSettings.value.copy(mockTestAlertsEnabled = enabled)
+        try {
+            prefs.edit().putBoolean("pref_mock_test_alerts_enabled", enabled).apply()
+            if (enabled) {
+                FcmTopicManager.subscribeToTopic(getApplication(), FcmTopicManager.TOPIC_MOCK_TEST_ALERTS)
+            } else {
+                FcmTopicManager.unsubscribeFromTopic(getApplication(), FcmTopicManager.TOPIC_MOCK_TEST_ALERTS)
+            }
+            val currentUser = authRepository.currentUserState
+            val token = FcmTopicManager.tokenFlow.value
+            if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                syncFcmTokenToCloud(currentUser.uid, token)
+            }
+        } catch (_: Throwable) {}
     }
 
     fun updateStreakSaverAlerts(enabled: Boolean) {
         _appSettings.value = _appSettings.value.copy(streakSaverAlertsEnabled = enabled)
+        try {
+            prefs.edit().putBoolean("pref_streak_saver_alerts_enabled", enabled).apply()
+            if (enabled) {
+                FcmTopicManager.subscribeToTopic(getApplication(), FcmTopicManager.TOPIC_STREAK_ALERTS)
+            } else {
+                FcmTopicManager.unsubscribeFromTopic(getApplication(), FcmTopicManager.TOPIC_STREAK_ALERTS)
+            }
+            val currentUser = authRepository.currentUserState
+            val token = FcmTopicManager.tokenFlow.value
+            if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                syncFcmTokenToCloud(currentUser.uid, token)
+            }
+        } catch (_: Throwable) {}
     }
 
     fun updateExamTipsAlerts(enabled: Boolean) {
         _appSettings.value = _appSettings.value.copy(examTipsAlertsEnabled = enabled)
+        try {
+            prefs.edit().putBoolean("pref_exam_tips_alerts_enabled", enabled).apply()
+            if (enabled) {
+                FcmTopicManager.subscribeToTopic(getApplication(), FcmTopicManager.TOPIC_EXAM_TIPS)
+            } else {
+                FcmTopicManager.unsubscribeFromTopic(getApplication(), FcmTopicManager.TOPIC_EXAM_TIPS)
+            }
+            val currentUser = authRepository.currentUserState
+            val token = FcmTopicManager.tokenFlow.value
+            if (currentUser != null && !currentUser.isAnonymous && token.isNotBlank()) {
+                syncFcmTokenToCloud(currentUser.uid, token)
+            }
+        } catch (_: Throwable) {}
     }
 
-    fun sendTestStudyReminder() {}
-    fun sendTestMockTestAlert() {}
-    fun sendTestStreakAlert() {}
+    fun sendTestStudyReminder() {
+        MadhyamikNotificationManager.showDailyStudyReminder(
+            context = getApplication(),
+            subjectName = null,
+            isBengali = _isBengali.value
+        )
+    }
+
+    fun sendTestMockTestAlert() {
+        MadhyamikNotificationManager.showMockTestAlert(
+            context = getApplication(),
+            startsInMinutes = 15,
+            isBengali = _isBengali.value
+        )
+    }
+
+    fun sendTestStreakAlert() {
+        val streakDays = studentProfile.value.currentStreak.coerceAtLeast(1)
+        MadhyamikNotificationManager.showStreakSaverAlert(
+            context = getApplication(),
+            streakDays = streakDays,
+            isBengali = _isBengali.value
+        )
+    }
+
+    val crashReportingEnabled: StateFlow<Boolean> =
+        com.example.util.CrashlyticsManager.isCollectionEnabled
+
+    fun setCrashReportingEnabled(enabled: Boolean) {
+        com.example.util.CrashlyticsManager.setCollectionEnabled(getApplication(), enabled)
+    }
+
+    fun sendTestCrashlyticsReport(): Boolean {
+        return com.example.util.CrashlyticsManager.sendDiagnosticTestEvent()
+    }
+
+    val analyticsEnabled: StateFlow<Boolean> =
+        com.example.util.AnalyticsManager.isAnalyticsEnabled
+
+    fun setAnalyticsEnabled(enabled: Boolean) {
+        com.example.util.AnalyticsManager.setCollectionEnabled(getApplication(), enabled)
+    }
+
+    fun sendAdminPushBroadcast(
+        topic: String,
+        title: String,
+        body: String,
+        targetScreen: String = "home",
+        onResult: (success: Boolean, message: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = cloudFunctionsService.sendAdminBroadcastNotification(
+                topic = topic,
+                title = title,
+                body = body,
+                targetScreen = targetScreen
+            )
+            onResult(res.isSuccess, res.message)
+        }
+    }
+
+    fun claimServerVerifiedDailyBonus(
+        onResult: (awardedCoins: Int, message: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = cloudFunctionsService.claimDailyStreakBonus()
+            if (res.isSuccess && res.data != null) {
+                val coins = res.data.awardedCoins
+                if (coins > 0) {
+                    val current = studentProfile.value
+                    repository.updateProfile(current.copy(coins = current.coins + coins))
+                }
+                val msg = if (res.data.alreadyClaimedToday) {
+                    if (_isBengali.value) "আজকের ডেইলি বোনাস ইতিমধ্যেই নেওয়া হয়ে গেছে" else "Today's daily bonus was already claimed"
+                } else {
+                    if (_isBengali.value) "+$coins কয়েন ডেইলি বোনাস যুক্ত হয়েছে!" else "+$coins daily bonus coins awarded!"
+                }
+                onResult(coins, msg)
+            } else {
+                onResult(0, res.message)
+            }
+        }
+    }
 
     fun resetDailyPractice() {}
 
     fun signOut() {
         viewModelScope.launch {
+            authRepository.currentUserState?.uid?.let { uid ->
+                realtimeDatabaseService.clearUserPresence(uid)
+            }
+            com.example.util.CrashlyticsManager.clearUserContext()
+            com.example.util.AnalyticsManager.clearUserContext()
             authRepository.signOut()
             _isGuestUser.value = true
             _screenBackStack.clear()
@@ -1255,6 +1556,7 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
             }
             is FirebaseAuthRepository.DeleteAccountOutcome.Success -> {
                 if (uid.isNotBlank()) {
+                    runCatching { storageService.deleteUserProfilePhoto(uid) }
                     runCatching { firestoreService.deleteUserAccountData(uid) }
                 }
                 _pendingDeleteReauth.value = null
@@ -1483,11 +1785,46 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
 
     fun updateProfileImageUri(uri: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.updateProfileImageUri(uri)
-            val uid = authRepository.currentUserState?.uid
-            if (uid != null) {
-                val currentProf = studentProfile.value
-                firestoreService.saveStudentProfile(uid, currentProf.copy(profileImageUri = uri))
+            val isPickedContentUri = uri.startsWith("content://")
+            val user = authRepository.currentUserState
+            val isUnder13 = _userAgeBand.value == com.example.util.UserAgeBand.UNDER_13
+
+            if (!isPickedContentUri) {
+                repository.updateProfileImageUri(uri)
+                if (user != null && !user.isAnonymous) {
+                    val currentProf = studentProfile.value
+                    firestoreService.saveStudentProfile(user.uid, currentProf.copy(profileImageUri = uri))
+                }
+                return@launch
+            }
+
+            _isUploadingProfilePhoto.value = true
+            try {
+                val parsedUri = android.net.Uri.parse(uri)
+                val finalUrl = if (user != null && !user.isAnonymous && !isUnder13) {
+                    val uploadRes = storageService.uploadProfilePhoto(
+                        userId = user.uid,
+                        imageUri = parsedUri
+                    )
+                    if (uploadRes.isCloudStored) {
+                        _toastMessage.value = if (_isBengali.value) {
+                            "প্রোফাইল ছবি ক্লাউডে সেভ হয়েছে"
+                        } else {
+                            "Profile photo synced to cloud"
+                        }
+                    }
+                    uploadRes.url.ifBlank { uri }
+                } else {
+                    storageService.saveLocalCompressedAvatar(parsedUri).getOrDefault(uri)
+                }
+
+                repository.updateProfileImageUri(finalUrl)
+                if (user != null && !user.isAnonymous) {
+                    val currentProf = studentProfile.value
+                    firestoreService.saveStudentProfile(user.uid, currentProf.copy(profileImageUri = finalUrl))
+                }
+            } finally {
+                _isUploadingProfilePhoto.value = false
             }
         }
     }
@@ -1523,6 +1860,10 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
                     classId = normalizedId,
                     stream = finalStream
                 )
+                prefs.edit().putString("pref_last_class_id", normalizedId).apply()
+                FcmTopicManager.syncClassTopic(getApplication(), normalizedId)
+                com.example.util.AnalyticsManager.logClassSwitched(normalizedId)
+                com.example.util.AnalyticsManager.setUserProperties(classId = normalizedId)
                 val newSubs = repository.getSubjectsForClassOnce(normalizedId)
                 if (newSubs.isNotEmpty()) {
                     val firstSub = newSubs.first()
@@ -1780,7 +2121,15 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             val cid = studentProfile.value.classId.ifBlank { "class_10_wbbse" }
+            val loadTrace = com.example.util.PerformanceMonitor.startTrace(
+                name = com.example.util.PerformanceMonitor.TRACE_QUIZ_SESSION_LOAD,
+                attributes = mapOf("mode" to mode.name, "class_id" to cid)
+            )
             val session = repository.createAssessmentSession(mode, targetId, customTitle, setNumber, cid)
+            com.example.util.PerformanceMonitor.stopTrace(
+                trace = loadTrace,
+                metrics = mapOf("question_count" to session.questions.size.toLong())
+            )
             if (session.questions.isNotEmpty()) {
                 _assessmentState.value = AssessmentUiState(
                     session = session,
@@ -1793,6 +2142,11 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
                     questionStartTimeSeconds = session.timeLimitSeconds
                 )
                 startTimer()
+                com.example.util.AnalyticsManager.logQuizStarted(
+                    mode = mode.name,
+                    classId = cid,
+                    questionCount = session.questions.size
+                )
                 navigateTo(AppScreen.ASSESSMENT)
             } else {
                 _toastMessage.value = if (_isBengali.value) "দুঃখিত, এই বিষয়ের কোনো প্রশ্ন এখনো উপলব্ধ নেই!" else "Sorry, no questions are available for this topic yet!"
@@ -1967,9 +2321,26 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
                 }
             }
             val result = repository.submitAssessment(session, finalAnswers)
+            com.example.util.AnalyticsManager.logQuizCompleted(
+                mode = session.mode.name,
+                classId = studentProfile.value.classId.ifBlank { "class_10_wbbse" },
+                score = result.correctCount,
+                totalQuestions = result.totalQuestions,
+                accuracyPct = result.accuracyPercentage,
+                xpEarned = result.xpEarned
+            )
             _latestResult.value = result
             _assessmentState.value = AssessmentUiState()
             _currentScreen.value = AppScreen.RESULT
+            com.example.util.InAppMessagingManager.onScreenChanged(AppScreen.RESULT.name)
+            com.example.util.InAppMessagingManager.triggerEvent(
+                com.example.util.InAppMessagingManager.EVENT_QUIZ_COMPLETED
+            )
+            if (result.accuracyPercentage >= 80) {
+                com.example.util.InAppMessagingManager.triggerEvent(
+                    com.example.util.InAppMessagingManager.EVENT_HIGH_SCORE_ACHIEVED
+                )
+            }
 
             // Automatic Real-time Firestore Sync (Test Result, User Progress & Real-time Leaderboard)
             val userId = authUserState.value?.uid ?: "guest_user"
@@ -2116,13 +2487,25 @@ class DeshExamViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    val remoteConfig: StateFlow<com.example.util.AppRemoteConfig> =
+        com.example.util.RemoteConfigManager.config
+
+    fun refreshRemoteConfig(onComplete: ((Boolean) -> Unit)? = null) {
+        com.example.util.RemoteConfigManager.refreshNow { updated ->
+            if (updated) {
+                refreshDailyAiCreditsIfNeeded()
+            }
+            onComplete?.invoke(updated)
+        }
+    }
+
     fun refreshDailyAiCreditsIfNeeded() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
                 val lastDay = prefs.getString("ai_credits_last_refresh_day", "")
                 val lastTier = prefs.getInt("ai_credits_daily_tier", 0)
-                val targetDaily = com.example.data.ai.AiCreditPolicy.DAILY_FREE_CREDITS
+                val targetDaily = com.example.data.ai.AiCreditPolicy.currentDailyFreeCredits()
                 if (lastDay != today || lastTier < targetDaily) {
                     val refreshed = repository.ensureMinimumDailyAiCredits(targetDaily)
                     _aiDoubtCredits.value = refreshed

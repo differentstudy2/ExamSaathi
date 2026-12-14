@@ -110,6 +110,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -198,6 +199,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var showClassDialog by remember { mutableStateOf(false) }
+    val remoteConfig by com.example.util.RemoteConfigManager.config.collectAsState()
+    var noticeDismissed by remember(remoteConfig.lastSyncedEpochMs) { mutableStateOf(false) }
 
     val openSubject: (SubjectItem) -> Unit = { subject ->
         val subjectEntity = SubjectEntity(
@@ -293,6 +296,29 @@ fun HomeScreen(
                     onQuestionBankClick = { onNavigate(AppScreen.PYQ_EXPLORER) },
                     onRoutineClick = { onNavigate(AppScreen.STUDY_PLANNER) }
                 )
+            }
+        }
+
+        // 2.6 Dynamic Firebase Remote Config Notice / Exam Countdown Banner
+        if (!noticeDismissed && remoteConfig.hasVisibleHomeNotice()) {
+            item(key = "home_remote_notice") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = AppDesign.Spacing.ScreenHorizontal,
+                            end = AppDesign.Spacing.ScreenHorizontal,
+                            top = 12.dp
+                        )
+                ) {
+                    com.example.ui.components.RemoteNoticeBanner(
+                        config = remoteConfig,
+                        isBengali = isBengali,
+                        isDark = isDark,
+                        dismissed = noticeDismissed,
+                        onDismiss = { noticeDismissed = true }
+                    )
+                }
             }
         }
 

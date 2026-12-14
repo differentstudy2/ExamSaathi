@@ -108,6 +108,12 @@ object AiCreditPolicy {
     const val GRADE_SHEET_COST = 2
     const val PRACTICE_PACK_COST = 1
 
+    fun currentDailyFreeCredits(): Int =
+        com.example.util.RemoteConfigManager.config.value.dailyFreeAiCredits.coerceIn(1, 500)
+
+    fun currentAdRewardCredits(): Int =
+        com.example.util.RemoteConfigManager.config.value.adRewardAiCredits.coerceIn(1, 50)
+
     fun costForDoubt(hasPhoto: Boolean, mode: TutorResponseMode): Int {
         return when {
             mode == TutorResponseMode.GRADE_SHEET -> GRADE_SHEET_COST
@@ -303,15 +309,25 @@ class DoubtAiService {
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
             Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back to $FALLBACK_MODEL_NAME", e)
+            com.example.util.CrashlyticsManager.logBreadcrumb("AI primary timeout; switching to $FALLBACK_MODEL_NAME")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) {
+                com.example.util.CrashlyticsManager.recordNonFatal(TAG, e, "AI primary non-transient error")
                 throw e
             }
             Log.w(TAG, "Primary model hit transient error; falling back to $FALLBACK_MODEL_NAME", e)
+            com.example.util.CrashlyticsManager.logBreadcrumb("AI primary transient error: ${e.javaClass.simpleName}")
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        return try {
+            withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.example.util.CrashlyticsManager.recordNonFatal(TAG, e, "AI fallback model failure")
+            throw e
+        }
     }
 
     suspend fun streamDoubtSolution(
@@ -325,6 +341,13 @@ class DoubtAiService {
         history: List<DoubtHistoryTurn>,
         onFirstChunkOrUpdate: (accumulatedText: String) -> Unit
     ): String {
+        com.example.util.AnalyticsManager.logAiDoubtAsked(
+            subject = subject,
+            classId = studentClassId,
+            mode = mode.name,
+            hasImage = bitmap != null,
+            isBengali = isBengali
+        )
         val languageDirective = if (isBengali) {
             "উত্তরের ভাষা: সহজ ও প্রাঞ্জল বাংলা (প্রয়োজনীয় বৈজ্ঞানিক/গাণিতিক পরিভাষা ইংরেজিতে ব্র্যাকেটে দিতে পারো)।"
         } else {
@@ -360,22 +383,44 @@ class DoubtAiService {
             text(fullPrompt)
         }
 
-        return runWithFallback(primaryChatModel, fallbackChatModel) { model ->
-            val accumulated = StringBuilder()
-            val stream = if (mappedHistory.isNotEmpty()) {
-                val chat = model.startChat(history = mappedHistory)
-                chat.sendMessageStream(userContent)
-            } else {
-                model.generateContentStream(userContent)
-            }
-            stream.collect { chunk ->
-                val delta = chunk.text
-                if (!delta.isNullOrEmpty()) {
-                    accumulated.append(delta)
-                    onFirstChunkOrUpdate(accumulated.toString())
+        val perfTrace = com.example.util.PerformanceMonitor.startTrace(
+            name = com.example.util.PerformanceMonitor.TRACE_AI_DOUBT_STREAM,
+            attributes = mapOf(
+                "subject" to subject.ifBlank { "general" },
+                "mode" to mode.name,
+                "has_image" to (bitmap != null).toString(),
+                "language" to if (isBengali) "bn" else "en"
+            )
+        )
+        var traceStatus = "error"
+        var responseLength = 0L
+        return try {
+            val resultText = runWithFallback(primaryChatModel, fallbackChatModel) { model ->
+                val accumulated = StringBuilder()
+                val stream = if (mappedHistory.isNotEmpty()) {
+                    val chat = model.startChat(history = mappedHistory)
+                    chat.sendMessageStream(userContent)
+                } else {
+                    model.generateContentStream(userContent)
                 }
+                stream.collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) {
+                        accumulated.append(delta)
+                        onFirstChunkOrUpdate(accumulated.toString())
+                    }
+                }
+                accumulated.toString().trim()
             }
-            accumulated.toString().trim()
+            traceStatus = "success"
+            responseLength = resultText.length.toLong()
+            resultText
+        } finally {
+            com.example.util.PerformanceMonitor.stopTrace(
+                trace = perfTrace,
+                attributes = mapOf("status" to traceStatus),
+                metrics = mapOf("response_chars" to responseLength)
+            )
         }
     }
 

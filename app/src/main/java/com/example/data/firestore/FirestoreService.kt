@@ -1965,6 +1965,40 @@ private fun logFirebaseSkippedOnce() {
     }
 
     /**
+     * Stores the user's current FCM registration token and subscribed topics under
+     * `users/{userId}/devices/current` for targeted push notifications.
+     */
+    suspend fun saveUserFcmToken(
+        userId: String,
+        fcmToken: String,
+        classId: String,
+        subscribedTopics: List<String>
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        if (userId.isBlank() || fcmToken.isBlank() || !isAvailable) {
+            return@withContext Result.success(Unit)
+        }
+        try {
+            val payload = hashMapOf(
+                "fcmToken" to fcmToken,
+                "classId" to classId,
+                "subscribedTopics" to subscribedTopics,
+                "platform" to "android",
+                "updatedAt" to System.currentTimeMillis()
+            )
+            firestore.collection(COLLECTION_USERS)
+                .document(userId)
+                .collection("devices")
+                .document("current")
+                .set(payload, SetOptions.merge())
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "Error saving user FCM token: ${e.localizedMessage}")
+            Result.failure(e)
+        }
+    }
+
+    /**
      * Deletes all cloud data owned by [uid] for Google Play Account Deletion Policy compliance.
      */
     suspend fun deleteUserAccountData(uid: String): Result<Unit> = withContext(Dispatchers.IO) {
@@ -1972,6 +2006,14 @@ private fun logFirebaseSkippedOnce() {
             return@withContext Result.success(Unit)
         }
         try {
+            runCatching {
+                firestore.collection(COLLECTION_USERS)
+                    .document(uid)
+                    .collection("devices")
+                    .document("current")
+                    .delete()
+                    .await()
+            }
             runCatching { firestore.collection(COLLECTION_USERS).document(uid).delete().await() }
             runCatching { firestore.collection(COLLECTION_LEADERBOARD).document(uid).delete().await() }
             val userScopedCollections = listOf(

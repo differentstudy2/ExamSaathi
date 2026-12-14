@@ -4,161 +4,252 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
-import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.messaging
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object FcmTopicManager {
     private const val TAG = "FcmTopicManager"
     private const val PREFS_NAME = "fcm_prefs"
     private const val KEY_FCM_TOKEN = "fcm_registration_token"
     private const val KEY_SUBSCRIBED_TOPICS = "subscribed_topics"
+    private const val KEY_ACTIVE_CLASS_TOPIC = "active_class_topic"
 
+    const val TOPIC_ALL_STUDENTS = "examsaathi_all"
     const val TOPIC_DAILY_STUDY_REMINDERS = "daily_study_reminders"
     const val TOPIC_MOCK_TEST_ALERTS = "mock_test_alerts"
     const val TOPIC_EXAM_TIPS = "exam_tips_bengali"
     const val TOPIC_MADHYAMIK_ALL = "madhyamik_all"
     const val TOPIC_STREAK_ALERTS = "streak_alerts"
 
+    private val _tokenFlow = MutableStateFlow("")
+    val tokenFlow: StateFlow<String> = _tokenFlow.asStateFlow()
+
+    private val _isConnectedFlow = MutableStateFlow(false)
+    val isConnectedFlow: StateFlow<Boolean> = _isConnectedFlow.asStateFlow()
+
+    private val _subscribedTopicsFlow = MutableStateFlow<Set<String>>(emptySet())
+    val subscribedTopicsFlow: StateFlow<Set<String>> = _subscribedTopicsFlow.asStateFlow()
+
+    private val _activeClassTopicFlow = MutableStateFlow("")
+    val activeClassTopicFlow: StateFlow<String> = _activeClassTopicFlow.asStateFlow()
+
+    @Volatile
+    private var initialized = false
+
     private fun getPrefs(context: Context): SharedPreferences {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    /**
+     * Initializes Firebase Cloud Messaging, enables auto-init, restores cached state,
+     * and retrieves the active registration token.
+     */
+    fun initialize(context: Context) {
+        val appContext = context.applicationContext
+        restoreCachedState(appContext)
+        if (initialized) return
+        try {
+            if (FirebaseApp.getApps(appContext).isEmpty()) {
+                Log.d(TAG, "FirebaseApp not initialized; skipping FCM setup.")
+                return
+            }
+            val messaging = Firebase.messaging
+            messaging.isAutoInitEnabled = true
+            initialized = true
+            fetchFcmToken(appContext)
+        } catch (e: Throwable) {
+            Log.w(TAG, "FCM initialization failed: ${e.message}")
+        }
+    }
+
+    private fun restoreCachedState(context: Context) {
+        val stored = getStoredToken(context)
+        if (!stored.isNullOrBlank() && !stored.startsWith("local_dev_token_")) {
+            _tokenFlow.value = stored
+            _isConnectedFlow.value = true
+        }
+        _subscribedTopicsFlow.value = getSubscribedTopics(context)
+        _activeClassTopicFlow.value = getPrefs(context).getString(KEY_ACTIVE_CLASS_TOPIC, "") ?: ""
     }
 
     fun saveToken(context: Context, token: String) {
-        getPrefs(context).edit { putString(KEY_FCM_TOKEN, token) }
-        Log.d(TAG, "FCM Token stored: $token")
+        if (token.isBlank() || token.startsWith("local_dev_token_")) return
+        val appContext = context.applicationContext
+        getPrefs(appContext).edit { putString(KEY_FCM_TOKEN, token) }
+        _tokenFlow.value = token
+        _isConnectedFlow.value = true
+        Log.d(TAG, "FCM registration token updated.")
+        syncStoredTopicsToCloud(appContext)
     }
 
     fun getStoredToken(context: Context): String? {
-        return getPrefs(context).getString(KEY_FCM_TOKEN, null)
+        val token = getPrefs(context).getString(KEY_FCM_TOKEN, null)
+        return token?.takeUnless { it.startsWith("local_dev_token_") }
     }
 
     fun getSubscribedTopics(context: Context): Set<String> {
-        return getPrefs(context).getStringSet(KEY_SUBSCRIBED_TOPICS, emptySet()) ?: emptySet()
+        return getPrefs(context).getStringSet(KEY_SUBSCRIBED_TOPICS, emptySet())?.toSet() ?: emptySet()
     }
 
     private fun recordTopicSubscription(context: Context, topic: String, isSubscribed: Boolean) {
-        val current = getSubscribedTopics(context).toMutableSet()
+        val appContext = context.applicationContext
+        val current = getSubscribedTopics(appContext).toMutableSet()
         if (isSubscribed) {
             current.add(topic)
         } else {
             current.remove(topic)
         }
-        getPrefs(context).edit { putStringSet(KEY_SUBSCRIBED_TOPICS, current) }
+        getPrefs(appContext).edit { putStringSet(KEY_SUBSCRIBED_TOPICS, current) }
+        _subscribedTopicsFlow.value = current
     }
 
     /**
-     * Fetches the current FCM token from Firebase and saves it locally.
-     * Generates a persistent unique client token as fallback if cloud registration is offline.
+     * Fetches the current FCM registration token from Firebase and saves it locally.
      */
     fun fetchFcmToken(context: Context, onTokenRetrieved: ((String) -> Unit)? = null) {
-        getStoredToken(context)?.let { onTokenRetrieved?.invoke(it) }
+        val appContext = context.applicationContext
+        getStoredToken(appContext)?.let { cached ->
+            _tokenFlow.value = cached
+            _isConnectedFlow.value = true
+            onTokenRetrieved?.invoke(cached)
+        }
 
         try {
-            @Suppress("DEPRECATION")
-            FirebaseMessaging.getInstance().token
+            if (FirebaseApp.getApps(appContext).isEmpty()) return
+            Firebase.messaging.token
                 .addOnCompleteListener { task ->
                     try {
                         if (task.isSuccessful && !task.result.isNullOrBlank()) {
                             val token = task.result
-                            saveToken(context, token)
+                            saveToken(appContext, token)
                             onTokenRetrieved?.invoke(token)
-                            Log.i(TAG, "Successfully retrieved FCM token: $token")
+                            Log.i(TAG, "FCM registration token retrieved successfully.")
                         } else {
-                            if (getStoredToken(context) == null) {
-                                val fallbackToken = "local_dev_token_${java.util.UUID.randomUUID().toString().take(12)}"
-                                saveToken(context, fallbackToken)
-                                onTokenRetrieved?.invoke(fallbackToken)
-                            }
-                            Log.d(TAG, "FCM remote token retrieval deferred: ${task.exception?.message}")
+                            Log.w(TAG, "FCM token retrieval deferred: ${task.exception?.message}")
                         }
-                    } catch (_: Throwable) {
-                        Log.d(TAG, "Token callback warning")
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "FCM token callback warning: ${e.message}")
                     }
                 }
         } catch (e: Throwable) {
-            if (getStoredToken(context) == null) {
-                val fallbackToken = "local_dev_token_${java.util.UUID.randomUUID().toString().take(12)}"
-                saveToken(context, fallbackToken)
-                onTokenRetrieved?.invoke(fallbackToken)
+            Log.w(TAG, "FCM messaging service unavailable: ${e.message}")
+        }
+    }
+
+    private fun syncStoredTopicsToCloud(context: Context) {
+        try {
+            if (FirebaseApp.getApps(context).isEmpty()) return
+            val topics = getSubscribedTopics(context)
+            val messaging = Firebase.messaging
+            topics.forEach { topic ->
+                if (isValidTopicName(topic)) {
+                    messaging.subscribeToTopic(topic)
+                        .addOnFailureListener { e ->
+                            Log.w(TAG, "Deferred topic sync failed for $topic: ${e.message}")
+                        }
+                }
             }
-            Log.d(TAG, "FCM messaging service offline mode active: ${e.message}")
+        } catch (e: Throwable) {
+            Log.w(TAG, "Topic cloud sync skipped: ${e.message}")
         }
     }
 
-    private fun isRemoteFcmReady(context: Context): Boolean {
-        val token = getStoredToken(context)
-        return (token != null) && (!token.startsWith("local_dev_token_"))
+    /**
+     * Converts any ExamSaathi classId (e.g. "class_10_wbbse") into a valid FCM topic name
+     * such as "examsaathi_class_10".
+     */
+    fun buildClassTopic(classId: String): String {
+        val cleaned = classId.trim().lowercase()
+        val digitMatch = Regex("class_(\\d+)").find(cleaned)?.groupValues?.getOrNull(1)
+        if (!digitMatch.isNullOrBlank()) {
+            return "examsaathi_class_$digitMatch"
+        }
+        val sanitized = cleaned.replace(Regex("[^a-z0-9_\\-]"), "_").trim('_')
+        return if (sanitized.isNotBlank()) "examsaathi_$sanitized" else "examsaathi_class_10"
     }
 
     /**
-     * Subscribes to a specific FCM topic.
+     * Keeps the device subscribed exclusively to the student's active class topic.
      */
+    fun syncClassTopic(context: Context, classId: String) {
+        if (classId.isBlank()) return
+        val appContext = context.applicationContext
+        val newTopic = buildClassTopic(classId)
+        val prefs = getPrefs(appContext)
+        val previousTopic = prefs.getString(KEY_ACTIVE_CLASS_TOPIC, null)
+
+        if (!previousTopic.isNullOrBlank() && previousTopic != newTopic) {
+            unsubscribeFromTopic(appContext, previousTopic)
+        }
+        prefs.edit { putString(KEY_ACTIVE_CLASS_TOPIC, newTopic) }
+        _activeClassTopicFlow.value = newTopic
+        subscribeToTopic(appContext, newTopic)
+    }
+
     fun subscribeToTopic(context: Context, topic: String, onComplete: ((Boolean) -> Unit)? = null) {
-        // Record locally first so state is always reliable
-        recordTopicSubscription(context, topic, isSubscribed = true)
-
-        if (!isRemoteFcmReady(context)) {
-            Log.d(TAG, "Topic subscription '$topic' stored in local mode (remote FCM deferred)")
-            onComplete?.invoke(true)
+        if (!isValidTopicName(topic)) {
+            onComplete?.invoke(false)
             return
         }
+        val appContext = context.applicationContext
+        recordTopicSubscription(appContext, topic, isSubscribed = true)
 
         try {
-            FirebaseMessaging.getInstance().subscribeToTopic(topic)
+            if (FirebaseApp.getApps(appContext).isEmpty()) {
+                onComplete?.invoke(false)
+                return
+            }
+            Firebase.messaging.subscribeToTopic(topic)
                 .addOnCompleteListener { task ->
-                    try {
-                        if (task.isSuccessful) {
-                            Log.i(TAG, "Successfully subscribed to topic: $topic")
-                            onComplete?.invoke(true)
-                        } else {
-                            Log.d(TAG, "Cloud topic subscription deferred for $topic: ${task.exception?.message}")
-                            onComplete?.invoke(true)
-                        }
-                    } catch (_: Throwable) {
+                    if (task.isSuccessful) {
+                        Log.i(TAG, "Subscribed to FCM topic: $topic")
                         onComplete?.invoke(true)
+                    } else {
+                        Log.w(TAG, "FCM topic subscribe failed for $topic: ${task.exception?.message}")
+                        onComplete?.invoke(false)
                     }
                 }
-        } catch (_: Throwable) {
-            Log.d(TAG, "Topic subscription running in local mode for $topic")
-            onComplete?.invoke(true)
+        } catch (e: Throwable) {
+            Log.w(TAG, "FCM subscribeToTopic error for $topic: ${e.message}")
+            onComplete?.invoke(false)
         }
     }
 
-    /**
-     * Unsubscribes from a specific FCM topic.
-     */
     fun unsubscribeFromTopic(context: Context, topic: String, onComplete: ((Boolean) -> Unit)? = null) {
-        // Record locally first
-        recordTopicSubscription(context, topic, isSubscribed = false)
-
-        if (!isRemoteFcmReady(context)) {
-            Log.d(TAG, "Topic unsubscription '$topic' stored in local mode (remote FCM deferred)")
-            onComplete?.invoke(true)
+        if (!isValidTopicName(topic)) {
+            onComplete?.invoke(false)
             return
         }
+        val appContext = context.applicationContext
+        recordTopicSubscription(appContext, topic, isSubscribed = false)
 
         try {
-            FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
+            if (FirebaseApp.getApps(appContext).isEmpty()) {
+                onComplete?.invoke(false)
+                return
+            }
+            Firebase.messaging.unsubscribeFromTopic(topic)
                 .addOnCompleteListener { task ->
-                    try {
-                        if (task.isSuccessful) {
-                            Log.i(TAG, "Successfully unsubscribed from topic: $topic")
-                            onComplete?.invoke(true)
-                        } else {
-                            Log.d(TAG, "Cloud topic unsubscription deferred for $topic: ${task.exception?.message}")
-                            onComplete?.invoke(true)
-                        }
-                    } catch (_: Throwable) {
+                    if (task.isSuccessful) {
+                        Log.i(TAG, "Unsubscribed from FCM topic: $topic")
                         onComplete?.invoke(true)
+                    } else {
+                        Log.w(TAG, "FCM topic unsubscribe failed for $topic: ${task.exception?.message}")
+                        onComplete?.invoke(false)
                     }
                 }
-        } catch (_: Throwable) {
-            Log.d(TAG, "Topic unsubscription running in local mode for $topic")
-            onComplete?.invoke(true)
+        } catch (e: Throwable) {
+            Log.w(TAG, "FCM unsubscribeFromTopic error for $topic: ${e.message}")
+            onComplete?.invoke(false)
         }
     }
 
     /**
-     * Syncs user's notification preferences with Firebase topic subscriptions.
+     * Syncs all notification preferences and the active class topic with Firebase Cloud Messaging.
      */
     fun syncPreferencesWithTopics(
         context: Context,
@@ -166,36 +257,44 @@ object FcmTopicManager {
         mockTestAlertsEnabled: Boolean,
         examTipsEnabled: Boolean,
         streakAlertsEnabled: Boolean,
+        activeClassId: String? = null
     ) {
-        // Daily study reminders
+        val appContext = context.applicationContext
+
         if (studyRemindersEnabled) {
-            subscribeToTopic(context, TOPIC_DAILY_STUDY_REMINDERS)
+            subscribeToTopic(appContext, TOPIC_DAILY_STUDY_REMINDERS)
         } else {
-            unsubscribeFromTopic(context, TOPIC_DAILY_STUDY_REMINDERS)
+            unsubscribeFromTopic(appContext, TOPIC_DAILY_STUDY_REMINDERS)
         }
 
-        // Mock test schedule alerts
         if (mockTestAlertsEnabled) {
-            subscribeToTopic(context, TOPIC_MOCK_TEST_ALERTS)
+            subscribeToTopic(appContext, TOPIC_MOCK_TEST_ALERTS)
         } else {
-            unsubscribeFromTopic(context, TOPIC_MOCK_TEST_ALERTS)
+            unsubscribeFromTopic(appContext, TOPIC_MOCK_TEST_ALERTS)
         }
 
-        // Exam tips & formula revisions
         if (examTipsEnabled) {
-            subscribeToTopic(context, TOPIC_EXAM_TIPS)
+            subscribeToTopic(appContext, TOPIC_EXAM_TIPS)
         } else {
-            unsubscribeFromTopic(context, TOPIC_EXAM_TIPS)
+            unsubscribeFromTopic(appContext, TOPIC_EXAM_TIPS)
         }
 
-        // Streak alerts
         if (streakAlertsEnabled) {
-            subscribeToTopic(context, TOPIC_STREAK_ALERTS)
+            subscribeToTopic(appContext, TOPIC_STREAK_ALERTS)
         } else {
-            unsubscribeFromTopic(context, TOPIC_STREAK_ALERTS)
+            unsubscribeFromTopic(appContext, TOPIC_STREAK_ALERTS)
         }
 
-        // Default all students topic
-        subscribeToTopic(context, TOPIC_MADHYAMIK_ALL)
+        // General broadcast topics for ExamSaathi announcements
+        subscribeToTopic(appContext, TOPIC_ALL_STUDENTS)
+        subscribeToTopic(appContext, TOPIC_MADHYAMIK_ALL)
+
+        if (!activeClassId.isNullOrBlank()) {
+            syncClassTopic(appContext, activeClassId)
+        }
+    }
+
+    private fun isValidTopicName(topic: String): Boolean {
+        return topic.matches(Regex("[a-zA-Z0-9\\-_.~%]+"))
     }
 }

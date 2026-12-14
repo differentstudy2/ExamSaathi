@@ -24,11 +24,36 @@ class DeshExamApplication : Application() {
             val app = FirebaseApp.initializeApp(this)
             if (app != null) {
                 try {
-                    com.google.firebase.messaging.FirebaseMessaging.getInstance().isAutoInitEnabled = false
+                    com.example.util.CrashlyticsManager.initialize(this)
                 } catch (e: Throwable) {
-                    Log.e("DeshExamApplication", "FCM auto-init disable failed: ${e.message}")
+                    Log.e("DeshExamApplication", "Crashlytics initialization failed: ${e.message}")
+                }
+                try {
+                    com.example.util.AnalyticsManager.initialize(this)
+                } catch (e: Throwable) {
+                    Log.e("DeshExamApplication", "Analytics initialization failed: ${e.message}")
+                }
+                try {
+                    com.example.util.InAppMessagingManager.initialize(this)
+                } catch (e: Throwable) {
+                    Log.e("DeshExamApplication", "In-App Messaging initialization failed: ${e.message}")
+                }
+                try {
+                    com.example.util.PerformanceMonitor.initialize(this)
+                } catch (e: Throwable) {
+                    Log.e("DeshExamApplication", "Performance Monitoring initialization failed: ${e.message}")
+                }
+                val startupTrace = com.example.util.PerformanceMonitor.startTrace(
+                    com.example.util.PerformanceMonitor.TRACE_APP_STARTUP
+                )
+                try {
+                    com.example.notification.FcmTopicManager.initialize(this)
+                } catch (e: Throwable) {
+                    Log.e("DeshExamApplication", "FCM initialization failed: ${e.message}")
                 }
                 Log.i("DeshExamApplication", "FirebaseApp successfully initialized.")
+                com.example.util.RemoteConfigManager.initialize(this)
+                com.example.util.PerformanceMonitor.stopTrace(startupTrace)
             } else {
                 Log.i("DeshExamApplication", "FirebaseApp not configured; running in local offline mode.")
             }

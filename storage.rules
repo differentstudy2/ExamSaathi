@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.uid in [
+          "juVeT3Z6WDcKhgO4a6kaU7kkbm43",
+          "dnEKBXG6rubZAVUZ3ILWPWIJhFT2"
+        ];
+    }
+
+    function ownsUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Student profile avatars (max 2 MB, image only)
+    match /users/{userId}/profile/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if ownsUser(userId)
+        && request.resource != null
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if ownsUser(userId) || isAdmin();
+    }
+
+    // Private student AI doubt images (max 5 MB, image only)
+    match /users/{userId}/doubts/{fileName} {
+      allow read: if ownsUser(userId) || isAdmin();
+      allow write: if ownsUser(userId)
+        && request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if ownsUser(userId) || isAdmin();
+    }
+
+    // Shared study materials: PDF notes, PYQs, textbooks, audio podcasts (Admin write, public read)
+    match /study_materials/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource != null
+        && request.resource.size <= 50 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('audio/.*')
+          || request.resource.contentType.matches('image/.*')
+        );
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

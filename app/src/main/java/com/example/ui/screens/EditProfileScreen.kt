@@ -53,6 +53,7 @@ fun EditProfileScreen(
     BackHandler(onBack = onBack)
 
     val isAuthLoading by viewModel.isAuthLoading.collectAsStateWithLifecycle()
+    val isUploadingPhoto by viewModel.isUploadingProfilePhoto.collectAsStateWithLifecycle()
     val authUserState by viewModel.authUserState.collectAsStateWithLifecycle()
     val userAgeBand by viewModel.userAgeBand.collectAsStateWithLifecycle()
     val allClassesList by AcademicClassProvider.ALL_CLASSES_FLOW.collectAsStateWithLifecycle()
@@ -268,6 +269,21 @@ fun EditProfileScreen(
                                             size = 64.dp,
                                             googlePhotoUrl = auth?.photoUrl
                                         )
+                                        if (isUploadingPhoto) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(64.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    color = Color.White,
+                                                    strokeWidth = 2.5.dp,
+                                                    modifier = Modifier.size(26.dp)
+                                                )
+                                            }
+                                        }
                                     }
 
                                     Surface(

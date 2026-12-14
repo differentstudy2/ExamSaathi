@@ -611,11 +611,70 @@ fun SettingsScreen(
                         )
 
                         PremiumToggleRow(
-                            title = if (isBengali) "মক টেস্ট ও স্ট্রিক সতর্কতা" else "Mock Test & Streak Alerts",
-                            subtitle = if (isBengali) "সাপ্তাহিক মক টেস্ট ও স্ট্রিক রক্ষার সতর্কতা" else "Weekly mock test and streak saver reminders",
+                            title = if (isBengali) "মক টেস্ট সতর্কতা" else "Mock Test Alerts",
+                            subtitle = if (isBengali) "সাপ্তাহিক ও লাইভ মক টেস্টের আপডেট" else "Weekly and live mock test alerts",
                             checked = settings.mockTestAlertsEnabled,
                             onCheckedChange = { viewModel.updateMockTestAlerts(it) },
                             testTag = "mock_alert_toggle"
+                        )
+
+                        HorizontalDivider(
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+
+                        PremiumToggleRow(
+                            title = if (isBengali) "স্ট্রিক রক্ষা সতর্কতা" else "Streak Saver Alerts",
+                            subtitle = if (isBengali) "স্ট্রিক ভেঙে যাওয়ার আগেই সান্ধ্যকালীন অ্যালার্ট" else "Evening reminder to protect your streak",
+                            checked = settings.streakSaverAlertsEnabled,
+                            onCheckedChange = { viewModel.updateStreakSaverAlerts(it) },
+                            testTag = "streak_alert_toggle"
+                        )
+
+                        HorizontalDivider(
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+
+                        PremiumToggleRow(
+                            title = if (isBengali) "পরীক্ষার টিপস ও পর্ষদ নোটিশ" else "Exam Tips & Board Notices",
+                            subtitle = if (isBengali) "গুরুত্বপূর্ণ সাজেশন, রুটিন ও সিলেবাস আপডেট" else "Important suggestions, routine & syllabus updates",
+                            checked = settings.examTipsAlertsEnabled,
+                            onCheckedChange = { viewModel.updateExamTipsAlerts(it) },
+                            testTag = "exam_tips_toggle"
+                        )
+
+                        HorizontalDivider(
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+
+                        val activeClassTopic by com.example.notification.FcmTopicManager.activeClassTopicFlow.collectAsStateWithLifecycle()
+                        SettingsActionRow(
+                            icon = Icons.Default.Notifications,
+                            iconTint = if (settings.isFcmConnected) CorrectGreen else PrimaryIndigo,
+                            title = if (isBengali) {
+                                if (settings.isFcmConnected) "পুশ নোটিফিকেশন সক্রিয় (FCM)" else "পুশ নোটিফিকেশন সংযুক্ত হচ্ছে..."
+                            } else {
+                                if (settings.isFcmConnected) "Push Notifications Active (FCM)" else "Connecting Push Service..."
+                            },
+                            subtitle = if (activeClassTopic.isNotBlank()) {
+                                if (isBengali) "সাবস্ক্রাইবড টপিক: $activeClassTopic" else "Subscribed topic: $activeClassTopic"
+                            } else {
+                                if (isBengali) "টেস্ট নোটিফিকেশন পাঠিয়ে যাচাই করুন" else "Send a test notification to verify"
+                            },
+                            actionLabel = if (isBengali) "টেস্ট" else "Test",
+                            actionColor = PrimaryIndigo,
+                            onClick = {
+                                viewModel.refreshFcmRegistration()
+                                viewModel.sendTestStudyReminder()
+                                snackbarMessage = if (isBengali) {
+                                    "টেস্ট নোটিফিকেশন পাঠানো হয়েছে!"
+                                } else {
+                                    "Test notification sent!"
+                                }
+                            },
+                            modifier = Modifier.testTag("test_notification_btn")
                         )
                     }
                 }
@@ -688,6 +747,73 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.testTag("refresh_cache_btn")
                         )
+
+                        HorizontalDivider(
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+
+                        val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
+                        PremiumToggleRow(
+                            title = if (isBengali) "ক্র্যাশ ও ত্রুটি রিপোর্টিং (Crashlytics)" else "Crash & Error Reporting",
+                            subtitle = if (isBengali) {
+                                "অ্যাপের স্থায়িত্ব বাড়াতে বেনামী ক্র্যাশ লগ পাঠান (কোনো ব্যক্তিগত তথ্য ছাড়া)"
+                            } else {
+                                "Send anonymous crash diagnostics to improve app stability"
+                            },
+                            checked = crashReportingEnabled,
+                            onCheckedChange = { enabled ->
+                                viewModel.setCrashReportingEnabled(enabled)
+                            },
+                            testTag = "crashlytics_toggle"
+                        )
+
+                        if (isAdmin && crashReportingEnabled) {
+                            HorizontalDivider(
+                                thickness = 0.75.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+
+                            SettingsActionRow(
+                                icon = Icons.Default.BugReport,
+                                iconTint = PrimaryIndigo,
+                                title = if (isBengali) "Crashlytics ডায়াগনস্টিক টেস্ট" else "Crashlytics Diagnostic Test",
+                                subtitle = if (isBengali) "অ্যাপ ক্র্যাশ না করে নন-ফ্যাটাল টেস্ট রিপোর্ট পাঠান" else "Send a non-fatal test event to Firebase Console",
+                                actionLabel = if (isBengali) "পাঠান" else "Send",
+                                actionColor = PrimaryIndigo,
+                                onClick = {
+                                    val sent = viewModel.sendTestCrashlyticsReport()
+                                    snackbarMessage = if (sent) {
+                                        if (isBengali) "Crashlytics টেস্ট রিপোর্ট পাঠানো হয়েছে" else "Crashlytics diagnostic event sent"
+                                    } else {
+                                        if (isBengali) "Crashlytics এই মুহূর্তে সক্রিয় নয়" else "Crashlytics is currently unavailable"
+                                    }
+                                },
+                                modifier = Modifier.testTag("crashlytics_diagnostic_btn")
+                            )
+                        }
+
+                        if (!isUnder13) {
+                            HorizontalDivider(
+                                thickness = 0.75.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+
+                            val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
+                            PremiumToggleRow(
+                                title = if (isBengali) "ব্যবহার অ্যানালিটিক্স (Analytics)" else "Usage Analytics",
+                                subtitle = if (isBengali) {
+                                    "কুইজ ও ফিচার উন্নত করতে বেনামী ব্যবহারের পরিসংখ্যান শেয়ার করুন"
+                                } else {
+                                    "Share anonymous usage stats to help improve quizzes & features"
+                                },
+                                checked = analyticsEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setAnalyticsEnabled(enabled)
+                                },
+                                testTag = "analytics_toggle"
+                            )
+                        }
 
                         HorizontalDivider(
                             thickness = 0.75.dp,

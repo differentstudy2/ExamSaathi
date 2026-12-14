@@ -28,11 +28,11 @@ private val DarkColorScheme = darkColorScheme(
     primaryContainer = PrimaryContainerDark,
     onPrimaryContainer = PrimaryContainerLight,
     secondary = SecondaryEmeraldLight,
-    onSecondary = Color.Black,
+    onSecondary = Color(0xFF022C22),
     secondaryContainer = SecondaryContainerDark,
     onSecondaryContainer = SecondaryContainerLight,
     tertiary = TertiaryAmberLight,
-    onTertiary = Color.Black,
+    onTertiary = Color(0xFF271700),
     tertiaryContainer = TertiaryContainerDark,
     onTertiaryContainer = TertiaryContainerLight,
     background = DarkBackground,
@@ -41,10 +41,17 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = Color(0xFFF8FAFC),
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = InactiveGreyDark,
+    surfaceContainerLowest = Color(0xFF0B1120),
+    surfaceContainerLow = Color(0xFF131C31),
+    surfaceContainer = DarkSurface,
+    surfaceContainerHigh = Color(0xFF263349),
+    surfaceContainerHighest = Color(0xFF334155),
     outline = Color(0xFF475569),
     outlineVariant = Color(0xFF334155),
-    error = WrongRed,
-    onError = Color.White
+    error = Color(0xFFF87171),
+    onError = Color(0xFF450A0A),
+    errorContainer = Color(0xFF7F1D1D),
+    onErrorContainer = Color(0xFFFEE2E2)
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -66,18 +73,25 @@ private val LightColorScheme = lightColorScheme(
     onSurface = Color(0xFF111827),
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = InactiveGreyLight,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAF9FE),
+    surfaceContainer = Color(0xFFF4F2FB),
+    surfaceContainerHigh = Color(0xFFECE9F7),
+    surfaceContainerHighest = Color(0xFFE3DFF2),
     outline = Color(0xFFD1D5DB),
-    outlineVariant = Color(0xFFE5E7EB),
+    outlineVariant = CardBorderLavender,
     error = WrongRed,
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF991B1B)
 )
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

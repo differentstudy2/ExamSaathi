@@ -1483,7 +1483,7 @@ fun AiCreditsBottomSheet(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val dailyFree = com.example.data.ai.AiCreditPolicy.DAILY_FREE_CREDITS
+                    val dailyFree = com.example.data.ai.AiCreditPolicy.currentDailyFreeCredits()
                     CreditRuleRow(
                         label = if (isBengali) "দৈনিক ফ্রি ক্রেডিট (প্রতিদিন রিসেট)" else "Daily Free Refresh",
                         value = if (isBengali) "${dailyFree.toBengaliDigits()}টি ফ্রি" else "$dailyFree Free",
