@@ -202,12 +202,7 @@ fun AuthScreen(
         if (!isGoogleLoading && !isLoading) {
             isGoogleLoading = true
             val webClientId = try {
-                val resId = context.resources.getIdentifier(
-                    "default_web_client_id",
-                    "string",
-                    context.packageName
-                )
-                if (resId != 0) context.getString(resId) else ""
+                context.getString(R.string.default_web_client_id).trim()
             } catch (_: Exception) {
                 ""
             }
@@ -771,8 +766,8 @@ fun AuthScreen(
                                         localError = null
                                         onClearError()
                                     },
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    modifier = Modifier.heightIn(min = 32.dp)
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = AppDesign.Spacing.MinTouchTarget)
                                 ) {
                                     Text(
                                         text = if (isBengali) "পাসওয়ার্ড ভুলে গেছেন?" else "Forgot password?",
@@ -848,7 +843,7 @@ fun AuthScreen(
                                 shadowElevation = 3.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(42.dp)
+                                    .heightIn(min = AppDesign.Spacing.MinTouchTarget)
                                     .testTag("google_signin_btn")
                             ) {
                                 Row(

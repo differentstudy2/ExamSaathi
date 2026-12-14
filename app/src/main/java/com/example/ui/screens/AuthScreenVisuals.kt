@@ -462,7 +462,7 @@ fun AuthModeSegmentedPill(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(48.dp)
             .clip(CircleShape)
             .background(if (isDark) Color(0xFF1A1E36) else Color(0xFFE9ECF6))
             .border(
@@ -472,7 +472,7 @@ fun AuthModeSegmentedPill(
                 ),
                 CircleShape
             )
-            .padding(2.5.dp),
+            .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         // Sign In Pill Tab
@@ -590,7 +590,7 @@ fun AuthGradientPillButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(48.dp)
             .alpha(if (enabled || isLoading) 1f else 0.55f)
             .shadow(
                 elevation = if (enabled) 6.dp else 2.dp,
@@ -700,7 +700,7 @@ fun AuthFloatingGuestPill(
         ),
         shadowElevation = 4.dp,
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .testTag(
                 if (authMode == AuthMode.SIGN_UP) "go_to_signin_btn" else "continue_as_guest_btn"
             )
